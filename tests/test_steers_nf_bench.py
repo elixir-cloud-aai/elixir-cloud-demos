@@ -23,16 +23,19 @@ def test_config_turns_off_the_hifiasm_bloom_filter() -> None:
     """The ``HIFIASM`` process gets ``-f0`` and nothing else."""
     code = _code(CONFIG.read_text())
     match = re.search(
-        r"withName:\s*'HIFIASM'\s*\{\s*ext\.args\s*=\s*'([^']*)'\s*\}", code
+        r"withName:\s*(['\"])HIFIASM\1\s*\{\s*ext\.args\s*=\s*(['\"])([^'\"]*)\2\s*\}",
+        code,
     )
     assert match is not None
-    assert match.group(1) == "-f0"
+    assert match.group(3) == "-f0"
 
 
-def test_readme_points_at_this_folder() -> None:
-    """The usage example names the folder's path in the repository."""
-    url = (
+def test_readme_url_points_at_the_config() -> None:
+    """The folder in the usage example holds the config the workflows load."""
+    prefix = (
         "https://raw.githubusercontent.com/elixir-cloud-aai/elixir-cloud-demos/"
-        "<commit>/demos/" + FOLDER.name
+        "<commit>/"
     )
-    assert url in README.read_text()
+    match = re.search(re.escape(prefix) + r"(\S+)", README.read_text())
+    assert match is not None
+    assert (REPO_ROOT / match.group(1) / "nfcore_custom.config").is_file()

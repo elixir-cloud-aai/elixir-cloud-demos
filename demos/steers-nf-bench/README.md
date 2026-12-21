@@ -24,17 +24,40 @@ input.
 The workflows load `${params.custom_config_base}/nfcore_custom.config` at
 start-up, and their nf-core `hifiasm` module appends `task.ext.args` to the
 hifiasm command. Point `--custom_config_base` at this folder, at a pinned
-commit of this repository:
+commit of this repository, and cap the resources with `--max_cpus` and
+`--max_memory`:
 
 ```sh
-nextflow run <workflow> \
-  --custom_config_base https://raw.githubusercontent.com/elixir-cloud-aai/elixir-cloud-demos/<commit>/demos/steers-nf-bench \
-  <other parameters>
+git clone https://github.com/scorreard/steers_test
+git -C steers_test checkout 254b8c4be39072657e8bda884a3867d6770f0fdd
+nextflow run steers_test/steers_fastqc/main.nf \
+  -profile docker \
+  --input https://raw.githubusercontent.com/scorreard/steers_test/254b8c4be39072657e8bda884a3867d6770f0fdd/test_hifi.fastq.gz \
+  --outdir results \
+  --max_cpus 2 --max_memory 6.GB --max_time 2.h --igenomes_ignore true \
+  --custom_config_base https://raw.githubusercontent.com/elixir-cloud-aai/elixir-cloud-demos/<commit>/demos/steers-nf-bench
 ```
 
 Replace `<commit>` with a full commit SHA, so that the config can't change
-under a run. A local path to this folder works too. Through a GA4GH WES
-service, pass the parameter like any other workflow parameter.
+under a run. A local path to this folder works too.
+
+This config changes only hifiasm's arguments, not the resources that the
+steps ask for. Without `--max_memory`, the workflows ask for 36 GB for
+`HIFIASM` (their `process_medium` label) and up to 128 GB for other steps,
+which many clusters refuse.
+
+Through a GA4GH WES service, `custom_config_base` must reach Nextflow as a
+run parameter before it reads the config (for example in a params file); this
+has not been tested yet.
+
+## Troubleshooting
+
+The workflows load the config inside `try … catch`: if it can't be loaded (a
+wrong path or commit, or no access to `raw.githubusercontent.com`), the run
+goes on without it and only prints
+`WARNING: Could not load nf-core/config profiles: …`. `HIFIASM` then runs
+with the Bloom filter and may be killed for lack of memory. Look for that
+warning in the log, and for `hifiasm -f0` in the step's `.command.sh`.
 
 ## Limits
 
