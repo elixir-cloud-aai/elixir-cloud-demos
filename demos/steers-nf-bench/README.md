@@ -19,6 +19,13 @@ turns the Bloom filter off, as the
 small genomes. The `HIFIASM` step then needs well under 1 GB for the test
 input.
 
+## Requirements
+
+- [Git](https://git-scm.com/)
+- [Nextflow](https://www.nextflow.io/) (tested with 25.10.4) and Java
+- [Docker](https://www.docker.com/) or another container engine for which the
+  workflows have a profile
+
 ## How to use it
 
 The workflows load `${params.custom_config_base}/nfcore_custom.config` at
@@ -39,7 +46,9 @@ nextflow run steers_test/steers_fastqc/main.nf \
 ```
 
 Replace `<commit>` with a full commit SHA, so that the config can't change
-under a run. A local path to this folder works too.
+under a run. A local path to this folder works too. The workflows' own
+`nextflow.config` needs no edit: the parameters on the command line replace its
+defaults.
 
 This config changes only hifiasm's arguments, not the resources that the
 steps ask for. Without `--max_memory`, the workflows ask for 36 GB for
