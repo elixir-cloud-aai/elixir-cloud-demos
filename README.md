@@ -37,8 +37,8 @@ every file. The data are made up; never add real or sensitive data.
 
 ## Requirements
 
-All demos require the following software to be installed (some list further
-requirements in their own README):
+Each demo's README lists what it needs. Most demos require the following
+software to be installed:
 
 - [Conda][req-conda]
 - [Git][req-git]

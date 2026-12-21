@@ -24,7 +24,8 @@ input.
 - [Git](https://git-scm.com/)
 - [Nextflow](https://www.nextflow.io/) (tested with 25.10.4) and Java
 - [Docker](https://www.docker.com/) or another container engine for which the
-  workflows have a profile
+  workflows have a profile (Conda for the `_conda` workflows); the example
+  below and the runs under "What has been run" use Docker
 
 ## How to use it
 
@@ -46,14 +47,15 @@ nextflow run steers_test/steers_fastqc/main.nf \
 ```
 
 Replace `<commit>` with a full commit SHA, so that the config can't change
-under a run. A local path to this folder works too. The workflows' own
-`nextflow.config` needs no edit: the parameters on the command line replace its
-defaults.
+under a run. An absolute local path to this folder works too; a relative one
+may not be found. The workflows' own `nextflow.config` needs no edit: the
+parameters on the command line replace its defaults.
 
 This config changes only hifiasm's arguments, not the resources that the
 steps ask for. Without `--max_memory`, the workflows ask for 36 GB for
-`HIFIASM` (their `process_medium` label) and up to 128 GB for other steps,
-which many clusters refuse.
+FastQC, cutadapt and `HIFIASM` (their `process_medium` label), doubled on a
+retry after an out-of-memory kill, up to the default `max_memory` of 128 GB;
+many clusters refuse such requests.
 
 Through a GA4GH WES service, `custom_config_base` must reach Nextflow as a
 run parameter before it reads the config (for example in a params file); this
@@ -62,7 +64,7 @@ has not been tested yet.
 ## Troubleshooting
 
 The workflows load the config inside `try … catch`: if it can't be loaded (a
-wrong path or commit, or no access to `raw.githubusercontent.com`), the run
+wrong or relative path, a wrong commit, or no access to `raw.githubusercontent.com`), the run
 goes on without it and only prints
 `WARNING: Could not load nf-core/config profiles: …`. `HIFIASM` then runs
 with the Bloom filter and may be killed for lack of memory. Look for that
