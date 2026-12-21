@@ -52,7 +52,9 @@ service, pass the parameter like any other workflow parameter.
   `254b8c4be39072657e8bda884a3867d6770f0fdd`, Nextflow 25.10.4 with Docker
   (`-profile docker`), `--max_cpus 2 --max_memory 6.GB`, which limits each
   container to 6 GiB (`docker run --memory 6144m`):
-  - with `--custom_config_base` pointing at this folder: all four steps
-    completed; `HIFIASM` ran `hifiasm -f0` in 4 s with a peak RSS of 0.06 GB;
+  - with `--custom_config_base` pointing at this folder, as a local path and
+    as a `raw.githubusercontent.com` URL at a commit: all four steps
+    completed; `HIFIASM` ran `hifiasm -f0` in about 5 s with a peak RSS of
+    0.06 GB;
   - with `--custom_config_base none`: `HIFIASM` was killed (exit code 137),
     twice.
