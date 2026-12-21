@@ -19,6 +19,16 @@ def test_config_has_the_name_the_workflows_load() -> None:
     assert CONFIG.is_file()
 
 
+def test_config_braces_are_balanced() -> None:
+    """Every block is closed, so a partial edit can't hide behind the match."""
+    code = re.sub(r"'[^']*'|\"[^\"]*\"", "", _code(CONFIG.read_text()))
+    depth = 0
+    for char in code:
+        depth += {"{": 1, "}": -1}.get(char, 0)
+        assert depth >= 0
+    assert depth == 0
+
+
 def test_config_turns_off_the_hifiasm_bloom_filter() -> None:
     """The ``HIFIASM`` process gets ``-f0`` and nothing else."""
     code = _code(CONFIG.read_text())

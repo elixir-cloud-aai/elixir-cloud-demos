@@ -47,7 +47,8 @@ nextflow run steers_test/steers_fastqc/main.nf \
 ```
 
 Replace `<commit>` with a full commit SHA, so that the config can't change
-under a run. An absolute local path to this folder works too; a relative one
+under a run. Like the workflow itself, the config is code that Nextflow runs:
+load it only from a commit you have read. An absolute local path to this folder works too; a relative one
 may not be found. The workflows' own `nextflow.config` needs no edit: the
 parameters on the command line replace its defaults.
 
