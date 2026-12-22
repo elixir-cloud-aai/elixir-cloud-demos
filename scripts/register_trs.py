@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+r"""Register the tools of a catalogue folder in a TRS-Filer instance.
+
+Reads ``<payloads>/<tool id>/tool.json`` and
+``<payloads>/<tool id>/<version id>/version.json`` (the layout of
+``catalogue/nextflow/``) and adds what the instance lacks:
+
+- ``GET /tools/{id}``: ``200`` skips the tool, ``404`` adds it with
+  ``PUT /tools/{id}`` (``tool.json``, without versions);
+- ``GET /tools/{id}/versions/{version_id}``: ``200`` skips the version,
+  ``404`` adds it with ``PUT /tools/{id}/versions/{version_id}``.
+
+Existing tools and versions are never changed. Any other status, and any
+answer but ``200`` to a ``PUT``, stops the script (exit status 2) before the
+next request. Without ``--apply``, it only reads and prints what it would
+add (dry run). With ``--apply``, it needs an access token of the instance's
+identity provider in the environment variable ``TRS_FILER_TOKEN``: TRS-Filer
+lets any authenticated user add tools, who then owns them; adding versions
+to an existing tool needs its owner or maintainer role. The token is sent
+only as a bearer token and never printed. Every change is appended to the
+log file as one JSON line. Running it again skips what is done.
+
+Example (dry run)::
+
+    python scripts/register_trs.py --payloads catalogue/nextflow \\
+        --base-url https://trs.example.org/ga4gh/trs/v2
+"""
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, TextIO
+from urllib.parse import quote
+
+TOKEN_VARIABLE = "TRS_FILER_TOKEN"
+TIMEOUT = 60
+
+# (method, url, body or None, headers) -> (status, response text)
+Transport = Callable[[str, str, bytes | None, dict[str, str]], tuple[int, str]]
+
+
+def urllib_transport(
+    method: str, url: str, body: bytes | None, headers: dict[str, str]
+) -> tuple[int, str]:
+    """Send one HTTP request with urllib.
+
+    Args:
+        method: The HTTP method.
+        url: The URL.
+        body: The request body, if any.
+        headers: The request headers.
+
+    Returns:
+        The status and the response text; HTTP errors are returned, not
+        raised.
+    """
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310
+            return int(response.status), response.read().decode(errors="replace")
+    except urllib.error.HTTPError as error:
+        return int(error.code), error.read().decode(errors="replace")
+
+
+class UnexpectedResponseError(RuntimeError):
+    """An answer that the registration doesn't expect."""
+
+
+@dataclass
+class Registrar:
+    """Adds missing tools and versions to one TRS-Filer instance.
+
+    Attributes:
+        base_url: The TRS base URL, e.g. ``https://host/ga4gh/trs/v2``.
+        apply: Whether to add (``True``) or only report (dry run).
+        token: The bearer token; needed with ``apply``.
+        transport: Sends the requests.
+        log: Where changes are appended as JSON lines (with ``apply``).
+        out: Where progress is printed.
+    """
+
+    base_url: str
+    apply: bool
+    token: str | None
+    transport: Transport
+    log: TextIO | None
+    out: TextIO
+
+    def _request(self, method: str, url: str, payload: Any = None) -> tuple[int, str]:
+        """Send a request, with the token if there is one."""
+        headers = {"Accept": "application/json"}
+        body = None
+        if payload is not None:
+            body = json.dumps(payload).encode()
+            headers["Content-Type"] = "application/json"
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        return self.transport(method, url, body, headers)
+
+    def _exists(self, url: str) -> bool:
+        """Return whether a resource exists (``200``) or not (``404``)."""
+        status, text = self._request("GET", url)
+        if status == 200:
+            return True
+        if status == 404:
+            return False
+        raise UnexpectedResponseError(f"GET {url}: {status} {text[:500]}")
+
+    def _put(self, url: str, payload: Any) -> None:
+        """Add a resource, or say what would be added."""
+        if not self.apply:
+            print(f"would PUT {url}", file=self.out)
+            return
+        status, text = self._request("PUT", url, payload)
+        if self.log is not None:
+            entry = {
+                "time": datetime.now(UTC).isoformat(timespec="seconds"),
+                "method": "PUT",
+                "url": url,
+                "status": status,
+            }
+            self.log.write(json.dumps(entry) + "\n")
+            self.log.flush()
+        if status != 200:
+            raise UnexpectedResponseError(f"PUT {url}: {status} {text[:500]}")
+        print(f"added {url}", file=self.out)
+
+    def register_tool(self, folder: Path) -> None:
+        """Add a tool and its versions, as far as they are missing.
+
+        Args:
+            folder: The tool folder: ``tool.json`` and one folder per version.
+        """
+        tool_url = f"{self.base_url}/tools/{quote(folder.name, safe='')}"
+        if self._exists(tool_url):
+            print(f"exists  {tool_url}", file=self.out)
+        else:
+            self._put(tool_url, json.loads((folder / "tool.json").read_text()))
+        for version in sorted(p for p in folder.iterdir() if p.is_dir()):
+            url = f"{tool_url}/versions/{quote(version.name, safe='')}"
+            if self._exists(url):
+                print(f"exists  {url}", file=self.out)
+            else:
+                self._put(url, json.loads((version / "version.json").read_text()))
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    transport: Transport = urllib_transport,
+    environ: dict[str, str] | None = None,
+    out: TextIO = sys.stdout,
+) -> int:
+    """Register the tools of a payload folder.
+
+    Args:
+        argv: Command-line arguments (default: those of the process).
+        transport: Sends the requests.
+        environ: The environment (default: that of the process).
+        out: Where progress is printed.
+
+    Returns:
+        The exit status: 0 if done, 1 on a usage error, 2 on an unexpected
+        answer.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument(
+        "--payloads", type=Path, required=True, help="folder of tool folders"
+    )
+    parser.add_argument(
+        "--base-url", required=True, help="TRS base URL, ending in /ga4gh/trs/v2"
+    )
+    parser.add_argument(
+        "--tool", action="append", default=[], help="only this tool id (repeatable)"
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="add what is missing (default: dry run)"
+    )
+    parser.add_argument(
+        "--log",
+        type=Path,
+        default=Path("trs-registration.log.jsonl"),
+        help="change log (with --apply)",
+    )
+    args = parser.parse_args(argv)
+    environ = dict(os.environ) if environ is None else environ
+    token = environ.get(TOKEN_VARIABLE) or None
+    if args.apply and token is None:
+        print(f"--apply needs a token in {TOKEN_VARIABLE}", file=out)
+        return 1
+    if not args.base_url.startswith("https://"):
+        print("--base-url must be an https URL", file=out)
+        return 1
+    folders = sorted(p for p in args.payloads.iterdir() if (p / "tool.json").is_file())
+    if args.tool:
+        unknown = sorted(set(args.tool) - {p.name for p in folders})
+        if unknown:
+            print(f"unknown tools: {', '.join(unknown)}", file=out)
+            return 1
+        folders = [p for p in folders if p.name in args.tool]
+    if not folders:
+        print(f"no tools in {args.payloads}", file=out)
+        return 1
+    print(("APPLY" if args.apply else "DRY RUN") + f": {args.base_url}", file=out)
+    log = args.log.open("a") if args.apply else None
+    # The dry run sends no token: it only reads
+    registrar = Registrar(
+        args.base_url.rstrip("/"),
+        args.apply,
+        token if args.apply else None,
+        transport,
+        log,
+        out,
+    )
+    try:
+        for folder in folders:
+            registrar.register_tool(folder)
+    except UnexpectedResponseError as error:
+        print(f"stopped: {error}", file=out)
+        return 2
+    finally:
+        if log is not None:
+            log.close()
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
