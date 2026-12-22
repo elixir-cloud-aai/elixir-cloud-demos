@@ -1,0 +1,20 @@
+{
+  "name": "nf-core/methylseq",
+  "organization": "nf-core",
+  "description": "Methylation (bisulfite sequencing) analysis: Bismark or bwa-meth alignment, deduplication and methylation calls. https://nf-co.re/methylseq",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "nextflow",
+    "test-catalogue",
+    "nf-core",
+    "methylation"
+  ],
+  "aliases": [
+    "https://github.com/nf-core/methylseq"
+  ],
+  "versions": []
+}

@@ -181,3 +181,6 @@ poetry.toml
 results/
 .snakemake/
 .uv-cache/
+
+# Change log of scripts/register_trs.py
+trs-registration.log.jsonl

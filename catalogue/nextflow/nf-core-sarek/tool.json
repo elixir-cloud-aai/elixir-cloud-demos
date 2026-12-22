@@ -1,0 +1,20 @@
+{
+  "name": "nf-core/sarek",
+  "organization": "nf-core",
+  "description": "Variant calling for germline and somatic samples from WGS, WES or targeted sequencing. https://nf-co.re/sarek",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "nextflow",
+    "test-catalogue",
+    "nf-core",
+    "variant-calling"
+  ],
+  "aliases": [
+    "https://github.com/nf-core/sarek"
+  ],
+  "versions": []
+}

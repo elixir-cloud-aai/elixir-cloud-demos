@@ -1,0 +1,20 @@
+{
+  "name": "epi2me-labs/wf-alignment",
+  "organization": "Oxford Nanopore Technologies (EPI2ME)",
+  "description": "Aligns Nanopore reads to references with minimap2 and reports mapping statistics. https://github.com/epi2me-labs/wf-alignment",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "nextflow",
+    "test-catalogue",
+    "nanopore",
+    "alignment"
+  ],
+  "aliases": [
+    "https://github.com/epi2me-labs/wf-alignment"
+  ],
+  "versions": []
+}

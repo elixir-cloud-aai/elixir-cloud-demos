@@ -35,6 +35,15 @@ data sets for the demos, e.g. one partition per Node for federated analytics.
 Its [`manifest.json`](data/manifest.json) lists the URL, size and checksum of
 every file. The data are made up; never add real or sensitive data.
 
+## Workflow catalogue
+
+The folder [`catalogue/`](catalogue/README.md) describes real-world Nextflow
+workflows (nf-core pipelines, nextflow-io/rnaseq-nf, an EPI2ME workflow and
+the ELIXIR-STEERS test workflows) at released versions or pinned commits for
+tests and benchmarks: a GA4GH I/O Schema per version, the values of its test
+profile, and the payloads to register it in TRS-Filer, with a check and a
+registration script.
+
 ## Requirements
 
 Each demo's README lists what it needs. Most demos require the following
@@ -64,6 +73,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 uv run pytest
+uv run python scripts/catalogue.py
 ```
 
 ## Versioning

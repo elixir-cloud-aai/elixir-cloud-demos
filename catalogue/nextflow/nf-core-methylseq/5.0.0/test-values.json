@@ -1,0 +1,7 @@
+{
+  "input": "https://raw.githubusercontent.com/nf-core/methylseq/46c8b0a474ec379d4bd6b20d7f496c7d32455cc5/assets/samplesheet.csv",
+  "fasta": "https://raw.githubusercontent.com/nf-core/test-datasets/methylseq/reference/genome.fa.gz",
+  "fasta_index": "https://raw.githubusercontent.com/nf-core/test-datasets/methylseq/reference/genome.fa.fai",
+  "outdir": "results",
+  "aligner": "bismark"
+}

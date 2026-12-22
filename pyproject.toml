@@ -9,14 +9,26 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+  "ga4gh-io-schema",
+  "jsonschema>=4.25",
   "mypy>=1.13",
   "pytest>=8.3",
   "pytest-cov>=6.0",
+  "pyyaml>=6.0",
+  "referencing>=0.36",
   "ruff>=0.8",
+  "types-jsonschema>=4.25",
+  "types-pyyaml>=6.0",
 ]
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+# The GA4GH I/O Schema has no releases (it is a proposal); `catalogue.py`
+# validates against the profile of this commit, which the catalogue's README
+# names (update both together; Dependabot doesn't bump git pins)
+ga4gh-io-schema = { git = "https://github.com/elixir-cloud-aai/ga4gh-io-schema", rev = "f85b0422a02fcab92e117e2a37d94686d1b2eeb7" }
 
 [tool.pytest.ini_options]
 pythonpath = ["scripts", "demos/federated-analytics"]
@@ -29,10 +41,17 @@ extend-exclude = ["demos/2023-ecp-f2f"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "D", "ANN"]
 # JSON documents of the TES API are typed as Any
-per-file-ignores = { "demos/federated-analytics/*" = ["ANN401"], "tests/test_federated_analytics.py" = ["ANN401"] }
+[tool.ruff.lint.per-file-ignores]
+"demos/federated-analytics/*" = ["ANN401"]
+"tests/test_federated_analytics.py" = ["ANN401"]
+# JSON documents of the catalogue and TRS-Filer are typed as Any too
+"scripts/catalogue.py" = ["ANN401"]
+"scripts/register_trs.py" = ["ANN401"]
+"tests/test_catalogue.py" = ["ANN401"]
+"tests/test_register_trs.py" = ["ANN401"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["generate_test_data", "federated_analytics", "local_stats"]
+known-first-party = ["catalogue", "federated_analytics", "generate_test_data", "local_stats", "register_trs"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

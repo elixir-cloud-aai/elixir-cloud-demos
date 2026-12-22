@@ -1,0 +1,20 @@
+{
+  "name": "nf-core/rnaseq",
+  "organization": "nf-core",
+  "description": "RNA sequencing analysis pipeline: QC, trimming, alignment (STAR, HISAT2), pseudoalignment (Salmon, kallisto) and quantification. https://nf-co.re/rnaseq",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "nextflow",
+    "test-catalogue",
+    "nf-core",
+    "rna-seq"
+  ],
+  "aliases": [
+    "https://github.com/nf-core/rnaseq"
+  ],
+  "versions": []
+}

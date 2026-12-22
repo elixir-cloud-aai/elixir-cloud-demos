@@ -1,0 +1,20 @@
+{
+  "name": "STEERS test workflow (FastQC)",
+  "organization": "ELIXIR-STEERS",
+  "description": "ELIXIR-STEERS Task 3.3 benchmark workflow: FastQC, cutadapt and hifiasm on HiFi reads (folder steers_fastqc of https://github.com/scorreard/steers_test).",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "nextflow",
+    "test-catalogue",
+    "elixir-steers",
+    "benchmark"
+  ],
+  "aliases": [
+    "https://github.com/scorreard/steers_test"
+  ],
+  "versions": []
+}
