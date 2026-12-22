@@ -6,14 +6,16 @@ import io
 import json
 import shutil
 import threading
+import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+import register_trs
 from catalogue import CATALOGUE
-from register_trs import main, urllib_transport
+from register_trs import Registrar, UnexpectedResponseError, main, urllib_transport
 
 BASE = "https://trs.example.org/ga4gh/trs/v2"
 TOOL = "nextflow-io-rnaseq-nf"
@@ -90,7 +92,9 @@ def test_apply_adds_what_is_missing(payloads: Path, tmp_path: Path) -> None:
     assert puts[0][3]["Content-Type"] == "application/json"
     entries = [json.loads(line) for line in log.read_text().splitlines()]
     assert [(e["url"], e["status"]) for e in entries] == [
+        (TOOL_URL, None),
         (TOOL_URL, 200),
+        (VERSION_URL, None),
         (VERSION_URL, 200),
     ]
     assert "secret" not in out + log.read_text()
@@ -132,7 +136,7 @@ def test_failed_put_stops_and_is_logged(payloads: Path, tmp_path: Path) -> None:
     status, out = _run(payloads, server, "--apply", "--log", str(log))
     assert status == 2
     assert "stopped: PUT" in out
-    assert json.loads(log.read_text())["status"] == 403
+    assert json.loads(log.read_text().splitlines()[-1])["status"] == 403
     assert len(server.requests) == 2
 
 
@@ -213,6 +217,7 @@ def test_urllib_transport(local_server: str) -> None:
         "fine",
     )
     assert urllib_transport("GET", f"{local_server}/x", None, {}) == (404, "gone")
+    assert [s[0] for s in _Handler.seen] == ["PUT", "GET"]
 
 
 def test_redirects_are_not_followed(local_server: str) -> None:
@@ -268,7 +273,7 @@ def test_no_answer_to_a_put_is_logged_and_stops(payloads: Path, tmp_path: Path) 
     environ = {"TRS_FILER_TOKEN": "t"}
     assert main(argv, transport=transport, environ=environ, out=out) == 2
     assert "no answer: TimeoutError('timed out')" in out.getvalue()
-    assert json.loads(log.read_text())["status"] == 0
+    assert json.loads(log.read_text().splitlines()[-1])["status"] == 0
 
 
 def test_a_cut_answer_to_a_put_is_logged_and_stops(
@@ -290,7 +295,7 @@ def test_a_cut_answer_to_a_put_is_logged_and_stops(
     environ = {"TRS_FILER_TOKEN": "t"}
     assert main(argv, transport=transport, environ=environ, out=out) == 2
     assert "IncompleteRead" in out.getvalue()
-    assert json.loads(log.read_text())["status"] == 0
+    assert json.loads(log.read_text().splitlines()[-1])["status"] == 0
 
 
 @pytest.mark.parametrize("text", ["null", "[]"])
@@ -310,3 +315,105 @@ def test_log_that_cant_be_opened(payloads: Path, tmp_path: Path) -> None:
     assert status == 1
     assert "can't open the log" in out
     assert server.requests == []
+
+
+def test_a_missing_payload_folder(tmp_path: Path) -> None:
+    """A payload folder that can't be listed is a usage error."""
+    status, out = _run(tmp_path / "missing", FakeServer({}))
+    assert status == 1
+    assert "can't read the payloads" in out
+
+
+def test_a_malformed_base_url(payloads: Path) -> None:
+    """A base URL that urllib can't parse is a usage error."""
+    out = io.StringIO()
+    argv = ["--payloads", str(payloads), "--base-url", "https://[::1"]
+    assert main(argv, transport=FakeServer({}), environ={}, out=out) == 1
+    assert "--base-url" in out.getvalue()
+
+
+def test_the_intent_is_logged_before_the_put(payloads: Path, tmp_path: Path) -> None:
+    """Each PUT is logged before it is sent, so a cut run stays auditable."""
+    log = tmp_path / "log.jsonl"
+    seen: list[list[str]] = []
+
+    def server(
+        method: str, url: str, body: bytes | None, headers: dict[str, str]
+    ) -> tuple[int, str]:
+        if method == "PUT":
+            seen.append(log.read_text().splitlines())
+        return (404, "") if method == "GET" else (200, "")
+
+    status = main(
+        ["--payloads", str(payloads), "--base-url", BASE, "--apply", "--log", str(log)],
+        transport=server,
+        environ={"TRS_FILER_TOKEN": "secret"},
+        out=io.StringIO(),
+    )
+    assert status == 0
+    assert json.loads(seen[0][-1])["status"] is None
+    assert json.loads(seen[0][-1])["url"] == TOOL_URL
+    records = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [r["status"] for r in records] == [None, 200, None, 200]
+
+
+def test_a_log_that_fails_after_a_put(payloads: Path, tmp_path: Path) -> None:
+    """A log write that fails after a PUT stops with an unknown outcome."""
+
+    class BrokenLog(io.StringIO):
+        def write(self, text: str) -> int:
+            if '"status": 200' in text:
+                raise OSError("disk full")
+            return super().write(text)
+
+    server = FakeServer({("PUT", TOOL_URL): 200})
+    registrar = Registrar(BASE, True, "secret", server, BrokenLog(), io.StringIO())
+    with pytest.raises(UnexpectedResponseError, match="outcome unknown"):
+        registrar._put(TOOL_URL, {})
+
+
+def test_a_log_that_fails_before_a_put(payloads: Path) -> None:
+    """A log that can't take the intent stops the run before the PUT."""
+
+    class BrokenLog(io.StringIO):
+        def write(self, text: str) -> int:
+            raise OSError("disk full")
+
+    server = FakeServer({})
+    registrar = Registrar(BASE, True, "secret", server, BrokenLog(), io.StringIO())
+    with pytest.raises(UnexpectedResponseError, match="can't write the log"):
+        registrar._put(TOOL_URL, {})
+    assert server.requests == []
+
+
+def test_put_without_a_log() -> None:
+    """A registrar without a log still adds."""
+    server = FakeServer({("PUT", TOOL_URL): 200})
+    Registrar(BASE, True, "secret", server, None, io.StringIO())._put(TOOL_URL, {})
+    assert [r[0] for r in server.requests] == ["PUT"]
+
+
+def test_a_slow_answer_is_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An answer that trickles in past the deadline counts as no answer."""
+
+    class Trickle:
+        status = 200
+
+        def __enter__(self) -> "Trickle":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            pass
+
+        def read(self, size: int = -1) -> bytes:
+            return b"x"
+
+    class Opener:
+        def open(self, request: Any, timeout: float) -> Trickle:
+            return Trickle()
+
+    times = iter(range(0, 10_000, 30))
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a: Opener())
+    monkeypatch.setattr(register_trs, "clock", lambda: next(times))
+    with pytest.raises(TimeoutError):
+        urllib_transport("GET", "https://x.example/", None, {})

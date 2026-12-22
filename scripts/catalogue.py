@@ -151,7 +151,11 @@ def check_version(
     expected = sorted((SCHEMA_FILE, VALUES_FILE, VERSION_FILE))
     if names != expected:
         return [f"files are {names}, expected {expected}"]
-    errors: list[str] = []
+    errors = [
+        f"{name}: not a file" for name in expected if not (folder / name).is_file()
+    ]
+    if errors:
+        return errors
     schema_text = (folder / SCHEMA_FILE).read_text()
     try:
         schema = json.loads(schema_text)
@@ -159,6 +163,14 @@ def check_version(
         version = json.loads((folder / VERSION_FILE).read_text())
     except ValueError as error:
         return [f"invalid JSON: {error}"]
+    parsed = {SCHEMA_FILE: schema, VALUES_FILE: values, VERSION_FILE: version}
+    errors = [
+        f"{name}: not a JSON object"
+        for name, document in parsed.items()
+        if not isinstance(document, dict)
+    ]
+    if errors:
+        return errors
     try:
         validate_schema(schema)
     except jsonschema.ValidationError as error:
@@ -245,7 +257,9 @@ def check_tool(
         else:
             for error in payload_errors(spec, "ToolRegister", tool):
                 yield f"{prefix}/{TOOL_FILE}: {error}"
-            if tool.get("versions") != []:
+            if not isinstance(tool, dict):
+                yield f"{prefix}/{TOOL_FILE}: not a JSON object"
+            elif tool.get("versions") != []:
                 yield f"{prefix}/{TOOL_FILE}: versions must be empty (added one by one)"
     versions = sorted(path for path in folder.iterdir() if path.is_dir())
     if not versions:

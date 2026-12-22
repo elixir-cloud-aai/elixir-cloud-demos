@@ -236,3 +236,28 @@ def test_invalid_json_is_reported(root: Path) -> None:
     errors = " | ".join(_errors(root))
     assert "tool.json: invalid JSON" in errors
     assert f"{VERSION}: invalid JSON" in errors
+
+
+@pytest.mark.parametrize("text", ["[]", "1", "null"])
+def test_a_tool_payload_that_is_no_object(root: Path, text: str) -> None:
+    """A tool.json that isn't an object is a problem, not a traceback."""
+    (root / "nextflow" / TOOL / "tool.json").write_text(text)
+    errors = " | ".join(_errors(root))
+    assert "tool.json" in errors
+
+
+@pytest.mark.parametrize(
+    "name", ["ga4gh-io.schema.json", "test-values.json", "version.json"]
+)
+def test_version_files_that_are_no_objects(root: Path, name: str) -> None:
+    """Version files that aren't JSON objects are problems."""
+    (_folder(root) / name).write_text("[]")
+    assert f"{name}: not a JSON object" in " | ".join(_errors(root))
+
+
+def test_a_version_file_that_is_a_folder(root: Path) -> None:
+    """An expected file that is a folder is a problem, not a traceback."""
+    path = _folder(root) / "test-values.json"
+    path.unlink()
+    path.mkdir()
+    assert "test-values.json: not a file" in " | ".join(_errors(root))

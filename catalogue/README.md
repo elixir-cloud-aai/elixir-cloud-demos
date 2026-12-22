@@ -101,11 +101,19 @@ existing version's content with the catalogue. It adds versions to an existing
 tool only if its organization, name and tool class are those of `tool.json`
 (else another tool has the id, and it stops). It stops at the first unexpected
 answer (redirects included: it never follows them, so the token goes to no
-other host; `--base-url` must be an https URL) and appends every `PUT` to a log file (`--log`, default
-`trs-registration.log.jsonl`; status 0 means no answer, the change may have
-been made). Run it again to continue where it stopped. The dry run reads
-anonymously: on instances that need a login for reads, and for tools pending
-approval that only their owner sees, it differs from `--apply`.
+other host; `--base-url` must be an https URL; an answer that takes more than
+5 minutes in all counts as no answer). It appends two lines per `PUT` to a log
+file (`--log`, default `trs-registration.log.jsonl`): one with status `null`
+before it sends the request, one with the answer's status after it (0: no
+answer, the change may have been made); a `null` line without a second one
+means the run was cut during that `PUT`. Run it again to continue where it
+stopped. The dry run reads anonymously: on instances that need a login for
+reads, and for tools pending approval that only their owner sees, it differs
+from `--apply`.
+
+Run one registration per instance at a time: TRS-Filer 0.6.0 has no
+create-only write (its `PUT` replaces), so a tool or version that another
+writer adds between the script's `GET` and its `PUT` is overwritten.
 
 ```bash
 # Dry run: reads only, says what it would add

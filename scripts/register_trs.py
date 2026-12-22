@@ -24,9 +24,11 @@ needs an access token of the instance's identity provider in the environment
 variable ``TRS_FILER_TOKEN``: TRS-Filer lets any authenticated user add
 tools, who then owns them; adding versions to an existing tool needs its
 owner or maintainer role. The token is sent only as a bearer token and never
-printed. Every ``PUT`` is appended to the log file as one JSON line (status
-0: no answer, the change may have been made). Running it again skips what is
-done.
+printed. Every ``PUT`` is appended to the log file as two JSON lines: status
+``null`` before the request, then the answer's status (0: no answer, the
+change may have been made). An answer that takes longer than ``DEADLINE`` in
+all counts as no answer. Running it again skips what is done. TRS-Filer's
+``PUT`` replaces: run one registration per instance at a time.
 
 Example (dry run)::
 
@@ -39,7 +41,9 @@ import http.client
 import json
 import os
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -50,6 +54,10 @@ from urllib.parse import quote
 
 TOKEN_VARIABLE = "TRS_FILER_TOKEN"
 TIMEOUT = 60
+# Longest time for one request and its whole answer, in seconds
+DEADLINE = 300
+# The clock of the deadline (replaceable in tests)
+clock = time.monotonic
 
 # (method, url, body or None, headers) -> (status, response text)
 Transport = Callable[[str, str, bytes | None, dict[str, str]], tuple[int, str]]
@@ -121,15 +129,30 @@ def urllib_transport(
     Returns:
         The status and the response text; HTTP errors are returned, not
         raised.
+
+    Raises:
+        TimeoutError: If the answer takes longer than ``DEADLINE`` in all
+            (``TIMEOUT`` limits only each wait for data).
     """
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
     # Redirects aren't followed: urllib would resend the token to the target
     opener = urllib.request.build_opener(_NoRedirect)
+    deadline = clock() + DEADLINE
     try:
         with opener.open(request, timeout=TIMEOUT) as response:
-            return int(response.status), response.read().decode(errors="replace")
+            return int(response.status), _read(response, deadline)
     except urllib.error.HTTPError as error:
-        return int(error.code), error.read().decode(errors="replace")
+        return int(error.code), _read(error, deadline)
+
+
+def _read(response: Any, deadline: float) -> str:
+    """Read an answer in chunks until its end or the deadline."""
+    chunks: list[bytes] = []
+    while chunk := response.read(65536):
+        chunks.append(chunk)
+        if clock() > deadline:
+            raise TimeoutError(f"no complete answer within {DEADLINE} s")
+    return b"".join(chunks).decode(errors="replace")
 
 
 # Fields that must agree before versions are added to an existing tool
@@ -179,7 +202,7 @@ class Registrar:
         try:
             return self.transport(method, url, body, headers)
         # urllib's URLError, timeouts, resets, and broken or cut answers
-        except (OSError, http.client.HTTPException) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             return 0, f"no answer: {error!r}"
 
     def _get(self, url: str) -> Any:
@@ -197,22 +220,39 @@ class Registrar:
                 return document
         raise UnexpectedResponseError(f"GET {url}: {status} {text[:500]}")
 
+    def _log(self, url: str, status: int | None) -> None:
+        """Append one PUT record to the log (status ``None``: about to send)."""
+        if self.log is None:
+            return
+        entry = {
+            "time": datetime.now(UTC).isoformat(timespec="seconds"),
+            "method": "PUT",
+            "url": url,
+            "status": status,
+        }
+        self.log.write(json.dumps(entry) + "\n")
+        self.log.flush()
+
     def _put(self, url: str, payload: Any) -> None:
         """Add a resource, or say what would be added."""
         if not self.apply:
             print(f"would PUT {url}", file=self.out)
             return
+        # The intent goes first, so a run cut during the PUT stays auditable;
+        # a log that can't be written stops the run before any change
+        try:
+            self._log(url, None)
+        except OSError as error:
+            raise UnexpectedResponseError(f"can't write the log: {error}") from error
         status, text = self._request("PUT", url, payload)
         # Status 0: no answer; the change may have been made
-        if self.log is not None:
-            entry = {
-                "time": datetime.now(UTC).isoformat(timespec="seconds"),
-                "method": "PUT",
-                "url": url,
-                "status": status,
-            }
-            self.log.write(json.dumps(entry) + "\n")
-            self.log.flush()
+        try:
+            self._log(url, status)
+        except OSError as error:
+            raise UnexpectedResponseError(
+                f"PUT {url}: {status}, outcome unknown to the log "
+                f"(can't write it: {error}); check the resource"
+            ) from error
         if status != 200:
             raise UnexpectedResponseError(f"PUT {url}: {status} {text[:500]}")
         print(f"added {url}", file=self.out)
@@ -291,10 +331,21 @@ def main(
     if args.apply and token is None:
         print(f"--apply needs a token in {TOKEN_VARIABLE}", file=out)
         return 1
-    if not args.base_url.startswith("https://"):
+    try:
+        parsed = urllib.parse.urlsplit(args.base_url)
+        valid = parsed.scheme == "https" and bool(parsed.hostname)
+    except ValueError:
+        valid = False
+    if not valid:
         print("--base-url must be an https URL", file=out)
         return 1
-    folders = sorted(p for p in args.payloads.iterdir() if (p / "tool.json").is_file())
+    try:
+        folders = sorted(
+            p for p in args.payloads.iterdir() if (p / "tool.json").is_file()
+        )
+    except OSError as error:
+        print(f"can't read the payloads: {error}", file=out)
+        return 1
     if args.tool:
         unknown = sorted(set(args.tool) - {p.name for p in folders})
         if unknown:
