@@ -1,0 +1,65 @@
+{
+  "name": "steers_falco at 254b8c4",
+  "description": "Commit 254b8c4 of scorreard/steers_test, folder steers_falco. Test inputs: test-values.json (the repository's test reads, with the parameters of the ELIXIR On-Cloud benchmark).",
+  "author": [],
+  "is_production": true,
+  "descriptor_type": [
+    "NFL"
+  ],
+  "descriptor_type_version": {
+    "NFL": [
+      "DSL2"
+    ]
+  },
+  "verified": false,
+  "files": [
+    {
+      "tool_file": {
+        "path": "main.nf",
+        "file_type": "PRIMARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/scorreard/steers_test/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_falco/main.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "168444cbb87a60a30ee81642f3b11857fe8204f6f5deea65e31fb0b2e625cada"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "nextflow.config",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/scorreard/steers_test/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_falco/nextflow.config",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "25bb709d424adf7be57c5445fe0816cacfcfa804050376a54498c0967f12120f"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "ga4gh-io.schema.json",
+        "file_type": "IO_SCHEMA"
+      },
+      "file_wrapper": {
+        "content": "{\n  \"$schema\": \"https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json\",\n  \"title\": \"STEERS test workflow (Falco)\",\n  \"description\": \"Quality control with Falco, read trimming with cutadapt and assembly with hifiasm of one HiFi read file: an ELIXIR-STEERS benchmark workflow.\",\n  \"x-ga4gh-workflow\": {\n    \"trs_tool_id\": \"steers-test-falco\",\n    \"trs_version_id\": \"254b8c4\",\n    \"descriptor_type\": \"NFL\",\n    \"descriptor_type_version\": \"DSL2\",\n    \"primary_descriptor_path\": \"main.nf\",\n    \"checksum\": [\n      {\n        \"type\": \"sha-256\",\n        \"checksum\": \"168444cbb87a60a30ee81642f3b11857fe8204f6f5deea65e31fb0b2e625cada\"\n      }\n    ]\n  },\n  \"type\": \"object\",\n  \"properties\": {\n    \"inputs\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"input\": {\n          \"type\": \"string\",\n          \"title\": \"Reads\",\n          \"description\": \"HiFi reads in gzipped FASTQ.\",\n          \"x-ga4gh-file\": {\n            \"kind\": \"file\",\n            \"mediaType\": \"application/gzip\"\n          }\n        },\n        \"id\": {\n          \"type\": \"string\",\n          \"title\": \"Sample name\",\n          \"description\": \"Prefix of the output files.\",\n          \"default\": \"test-steers-falco\"\n        },\n        \"outdir\": {\n          \"type\": \"string\",\n          \"title\": \"Output directory\",\n          \"default\": \"results\",\n          \"x-ga4gh-hidden\": true\n        },\n        \"max_cpus\": {\n          \"type\": \"integer\",\n          \"title\": \"Maximum CPUs per task\",\n          \"minimum\": 1,\n          \"default\": 16\n        },\n        \"max_memory\": {\n          \"type\": \"string\",\n          \"title\": \"Maximum memory per task\",\n          \"pattern\": \"^\\\\d+(\\\\.\\\\d+)?\\\\.?\\\\s*(K|M|G|T)?B$\",\n          \"default\": \"128.GB\"\n        },\n        \"max_time\": {\n          \"type\": \"string\",\n          \"title\": \"Maximum time per task\",\n          \"pattern\": \"^(\\\\d+\\\\.?\\\\s*(s|m|h|d|day)\\\\s*)+$\",\n          \"default\": \"240.h\"\n        },\n        \"igenomes_ignore\": {\n          \"type\": \"boolean\",\n          \"title\": \"Ignore the iGenomes config\",\n          \"default\": false\n        },\n        \"custom_config_base\": {\n          \"type\": \"string\",\n          \"title\": \"Base of the institutional configs\",\n          \"description\": \"Where the workflow loads nfcore_custom.config from.\",\n          \"format\": \"uri\",\n          \"x-ga4gh-hidden\": true\n        }\n      },\n      \"required\": [\n        \"input\"\n      ],\n      \"additionalProperties\": false\n    },\n    \"outputs\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"falco_report\": {\n          \"type\": \"array\",\n          \"title\": \"Falco report\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"text/html\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"falco/*_report.html\"\n        },\n        \"falco_data\": {\n          \"type\": \"array\",\n          \"title\": \"Falco data\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"text/plain\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"falco/*_fastqc_data.txt\"\n        },\n        \"falco_summary\": {\n          \"type\": \"array\",\n          \"title\": \"Falco summary\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"text/plain\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"falco/*_summary.txt\"\n        },\n        \"trimmed_reads\": {\n          \"type\": \"array\",\n          \"title\": \"Trimmed reads (cutadapt)\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"application/gzip\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"cutadapt/*.trim.fastq.gz\"\n        },\n        \"cutadapt_log\": {\n          \"type\": \"array\",\n          \"title\": \"cutadapt log\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"text/plain\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"cutadapt/*.cutadapt.log\"\n        },\n        \"primary_contigs\": {\n          \"type\": \"array\",\n          \"title\": \"Primary contigs (hifiasm)\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"text/plain\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"hifiasm/*.p_ctg.gfa\",\n          \"description\": \"Contig graphs in GFA; which of the names hifiasm writes depends on its mode.\"\n        },\n        \"unitigs\": {\n          \"type\": \"array\",\n          \"title\": \"Unitigs (hifiasm)\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"text/plain\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"hifiasm/*.p_utg.gfa\"\n        },\n        \"software_versions\": {\n          \"type\": \"array\",\n          \"title\": \"Software versions\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\",\n              \"mediaType\": \"application/yaml\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"pipeline_info/software_versions.yml\"\n        }\n      },\n      \"additionalProperties\": false\n    }\n  }\n}\n",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "f5b80ed5e1672cda713cda268b13d394cebffe792a2bb9336fc1264b7dacf0ce"
+          }
+        ]
+      },
+      "type": "NFL"
+    }
+  ]
+}

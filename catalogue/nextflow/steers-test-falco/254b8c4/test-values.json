@@ -1,0 +1,9 @@
+{
+  "input": "https://raw.githubusercontent.com/scorreard/steers_test/254b8c4be39072657e8bda884a3867d6770f0fdd/test_hifi.fastq.gz",
+  "outdir": "results",
+  "max_cpus": 2,
+  "max_memory": "6.GB",
+  "max_time": "2.h",
+  "igenomes_ignore": true,
+  "custom_config_base": "https://raw.githubusercontent.com/elixir-cloud-aai/elixir-cloud-demos/83ea2ae8f71e083700e6f37c75bebe04054fdaf2/demos/steers-nf-bench"
+}

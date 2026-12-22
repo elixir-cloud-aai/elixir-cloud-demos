@@ -1,0 +1,184 @@
+{
+  "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
+  "title": "STEERS test workflow (Falco)",
+  "description": "Quality control with Falco, read trimming with cutadapt and assembly with hifiasm of one HiFi read file: an ELIXIR-STEERS benchmark workflow.",
+  "x-ga4gh-workflow": {
+    "trs_tool_id": "steers-test-falco",
+    "trs_version_id": "254b8c4",
+    "descriptor_type": "NFL",
+    "descriptor_type_version": "DSL2",
+    "primary_descriptor_path": "main.nf",
+    "checksum": [
+      {
+        "type": "sha-256",
+        "checksum": "168444cbb87a60a30ee81642f3b11857fe8204f6f5deea65e31fb0b2e625cada"
+      }
+    ]
+  },
+  "type": "object",
+  "properties": {
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "title": "Reads",
+          "description": "HiFi reads in gzipped FASTQ.",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "application/gzip"
+          }
+        },
+        "id": {
+          "type": "string",
+          "title": "Sample name",
+          "description": "Prefix of the output files.",
+          "default": "test-steers-falco"
+        },
+        "outdir": {
+          "type": "string",
+          "title": "Output directory",
+          "default": "results",
+          "x-ga4gh-hidden": true
+        },
+        "max_cpus": {
+          "type": "integer",
+          "title": "Maximum CPUs per task",
+          "minimum": 1,
+          "default": 16
+        },
+        "max_memory": {
+          "type": "string",
+          "title": "Maximum memory per task",
+          "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(K|M|G|T)?B$",
+          "default": "128.GB"
+        },
+        "max_time": {
+          "type": "string",
+          "title": "Maximum time per task",
+          "pattern": "^(\\d+\\.?\\s*(s|m|h|d|day)\\s*)+$",
+          "default": "240.h"
+        },
+        "igenomes_ignore": {
+          "type": "boolean",
+          "title": "Ignore the iGenomes config",
+          "default": false
+        },
+        "custom_config_base": {
+          "type": "string",
+          "title": "Base of the institutional configs",
+          "description": "Where the workflow loads nfcore_custom.config from.",
+          "format": "uri",
+          "x-ga4gh-hidden": true
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "falco_report": {
+          "type": "array",
+          "title": "Falco report",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/html"
+            }
+          },
+          "x-ga4gh-output-glob": "falco/*_report.html"
+        },
+        "falco_data": {
+          "type": "array",
+          "title": "Falco data",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "falco/*_fastqc_data.txt"
+        },
+        "falco_summary": {
+          "type": "array",
+          "title": "Falco summary",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "falco/*_summary.txt"
+        },
+        "trimmed_reads": {
+          "type": "array",
+          "title": "Trimmed reads (cutadapt)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "application/gzip"
+            }
+          },
+          "x-ga4gh-output-glob": "cutadapt/*.trim.fastq.gz"
+        },
+        "cutadapt_log": {
+          "type": "array",
+          "title": "cutadapt log",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "cutadapt/*.cutadapt.log"
+        },
+        "primary_contigs": {
+          "type": "array",
+          "title": "Primary contigs (hifiasm)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "hifiasm/*.p_ctg.gfa",
+          "description": "Contig graphs in GFA; which of the names hifiasm writes depends on its mode."
+        },
+        "unitigs": {
+          "type": "array",
+          "title": "Unitigs (hifiasm)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "hifiasm/*.p_utg.gfa"
+        },
+        "software_versions": {
+          "type": "array",
+          "title": "Software versions",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "application/yaml"
+            }
+          },
+          "x-ga4gh-output-glob": "pipeline_info/software_versions.yml"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

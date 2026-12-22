@@ -1,0 +1,333 @@
+{
+  "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
+  "x-ga4gh-workflow": {
+    "trs_tool_id": "epi2me-labs-wf-alignment",
+    "trs_version_id": "v1.2.6",
+    "descriptor_type": "NFL",
+    "descriptor_type_version": "DSL2",
+    "primary_descriptor_path": "main.nf",
+    "checksum": [
+      {
+        "type": "sha-256",
+        "checksum": "5bcee1749178c607e3f824a1e0bcfdf21b746a465dafb2858746d90ab596e687"
+      }
+    ]
+  },
+  "type": "object",
+  "properties": {
+    "inputs": {
+      "title": "epi2me-labs/wf-alignment",
+      "workflow_title": "Alignment",
+      "description": "Align nanopore sequencing data and visualize mapping statistics.",
+      "demo_url": "https://ont-exd-int-s3-euwst1-epi2me-labs.s3.amazonaws.com/wf-alignment/wf-alignment-demo.tar.gz",
+      "aws_demo_url": "https://ont-exd-int-s3-euwst1-epi2me-labs.s3.amazonaws.com/wf-alignment/wf-alignment-demo/aws.nextflow.config",
+      "url": "https://github.com/epi2me-labs/wf-alignment",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/input"
+        },
+        {
+          "$ref": "#/$defs/samples"
+        },
+        {
+          "$ref": "#/$defs/output"
+        },
+        {
+          "$ref": "#/$defs/advanced_options"
+        },
+        {
+          "$ref": "#/$defs/misc"
+        }
+      ],
+      "properties": {
+        "aws_image_prefix": {
+          "type": "string",
+          "x-ga4gh-hidden": true
+        },
+        "aws_queue": {
+          "type": "string",
+          "x-ga4gh-hidden": true
+        },
+        "monochrome_logs": {
+          "type": "boolean"
+        },
+        "validate_params": {
+          "type": "boolean",
+          "default": true
+        },
+        "show_hidden_params": {
+          "type": "boolean"
+        }
+      },
+      "resources": {
+        "recommended": {
+          "cpus": 12,
+          "memory": "32GB"
+        },
+        "minimum": {
+          "cpus": 6,
+          "memory": "12GB"
+        },
+        "run_time": "0.5-5 minutes per sample (depending on number of reads, length of reference, and available compute).",
+        "arm_support": true
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-output-glob": "wf-alignment-report.html"
+        },
+        "alignments": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "*.sorted.aligned.bam"
+        },
+        "alignment_indexes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "*.sorted.aligned.bam.bai"
+        },
+        "flagstats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "*.flagstat.tsv"
+        },
+        "combined_references": {
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-output-glob": "combined_refs.fasta"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "input": {
+      "title": "Input Options",
+      "type": "object",
+      "description": "Parameters for finding and handling input data for analysis.",
+      "properties": {
+        "fastq": {
+          "type": "string",
+          "title": "FASTQ",
+          "description": "FASTQ files to use in the analysis.\n\nThis accepts one of three cases: (i) the path to a single FASTQ file; (ii) the path to a top-level directory containing FASTQ files; (iii) the path to a directory containing one level of sub-directories which in turn contain FASTQ files. In the first and second case, a sample name can be supplied with `--sample`. In the last case, the data is assumed to be multiplexed with the names of the sub-directories as barcodes. In this case, a sample sheet can be provided with `--sample_sheet`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "bam": {
+          "type": "string",
+          "description": "BAM or unaligned BAM (uBAM) files to use in the analysis.\n\nThis accepts one of three cases: (i) the path to a single BAM file; (ii) the path to a top-level directory containing BAM files; (iii) the path to a directory containing one level of sub-directories which in turn contain BAM files. In the first and second case, a sample name can be supplied with `--sample`. In the last case, the data is assumed to be multiplexed with the names of the sub-directories as barcodes. In this case, a sample sheet can be provided with `--sample_sheet`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "analyse_unclassified": {
+          "type": "boolean",
+          "default": false,
+          "title": "Analyse unclassified reads",
+          "description": "Analyse unclassified reads from input directory. By default the workflow will not process reads in the unclassified directory.\n\nIf selected and if the input is a multiplex directory the workflow will also process the unclassified directory.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "references": {
+          "type": "string",
+          "description": "Path to a directory containing FASTA reference files.\n\nAccepted file extensions are '.fasta', '.fna', '.ffn', '.faa', '.frn', '.fa', '.txt', '.fa.gz', '.fna.gz', '.frn.gz', '.ffn.gz', '.fasta.gz'. In addition, an MMI index file can be provided to make the workflow run faster using the option `--reference_mmi_file`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "reference_mmi_file": {
+          "type": "string",
+          "description": "Path to an MMI index file to be used as reference.\n\nAccepted file extension is '.mmi'. The references parameter is still required if this is provided. Note that some minimap2 alignment options are set by the reference MMI and cannot be overridden.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "counts": {
+          "type": "string",
+          "description": "Path to a CSV file containing expected counts as a control.\n\nThe expected counts CSV file must contain columns named 'reference' and 'expected_counts' in order to be valid. the 'reference' column should contain names matching the names of reference sequences within the fasta files provided using --references.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "required": [
+            "references"
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "required": [
+                "fastq"
+              ]
+            },
+            {
+              "required": [
+                "bam"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "samples": {
+      "title": "Sample Options",
+      "type": "object",
+      "description": "Parameters that relate to samples such as sample sheets and sample names.",
+      "properties": {
+        "sample_sheet": {
+          "type": "string",
+          "description": "A CSV file used to map barcodes to sample aliases. The sample sheet can be provided when the input data is a directory containing sub-directories with FASTQ files.\n\nThe sample sheet is a CSV file with, minimally, columns named `barcode` and `alias`. Extra columns are allowed. A `type` column is required for certain workflows and should have the following values; `test_sample`, `positive_control`, `negative_control`, `no_template_control`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "sample": {
+          "type": "string",
+          "description": "A single sample name for non-multiplexed data. Permissible if passing a single .fastq(.gz) file or directory of .fastq(.gz) files."
+        }
+      }
+    },
+    "output": {
+      "title": "Output Options",
+      "type": "object",
+      "description": "Parameters for saving and naming workflow outputs.",
+      "properties": {
+        "out_dir": {
+          "type": "string",
+          "default": "output",
+          "description": "Directory for output of all workflow results.",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "prefix": {
+          "type": "string",
+          "title": "Output filename prefix",
+          "description": "Optional prefix attached to each of the output filenames.\n\nOutput filename format will be `<prefix>-filename.ext`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "per_read_stats": {
+          "type": "boolean",
+          "default": false,
+          "title": "Per-read alignment stats",
+          "description": "Generate Bamstats per-read stats.\n\nWith this option, the workflow will produce detailed per-read alignment stats emitted as gzipped TSV file. As these files can get quite large, it is recommended to only request them when necessary.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "igv": {
+          "type": "boolean",
+          "default": false,
+          "title": "IGV",
+          "description": "Enable IGV visualisation in the EPI2ME Desktop Application by creating the required files."
+        }
+      }
+    },
+    "advanced_options": {
+      "title": "Advanced options",
+      "type": "object",
+      "description": "Advanced options for configuring processes inside the workflow.\n\nThese advanced options do not need to be changed for typical use, but allow fine tuning of workflows for users who want more control over the workflow.",
+      "properties": {
+        "depth_coverage": {
+          "type": "boolean",
+          "default": true,
+          "description": "Calculate depth coverage statistics and include them in the report.\n\nThis step can be a computational bottleneck. Set this to false if your reference sequences are >50mb to speed things up.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "minimap_preset": {
+          "type": "string",
+          "title": "Minimap2 parameter preset",
+          "description": "Pre-defined parameter sets for `minimap2`, covering most common use cases.\n\nAvailable parameter sets are: 'dna' (`-ax map-ont`), 'rna' (`-ax splice -uf`).",
+          "enum": [
+            "dna",
+            "rna"
+          ],
+          "default": "dna",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "minimap_args": {
+          "type": "string",
+          "title": "Minimap2 CLI arguments",
+          "description": "String of command line arguments to be passed on to `minimap2`.\n\nThis overrides the options defined by `--minimap_preset` and allows for running the alignment step in a more customized way.",
+          "x-ga4gh-description-format": "markdown"
+        }
+      },
+      "x-ga4gh-description-format": "markdown"
+    },
+    "misc": {
+      "title": "Miscellaneous Options",
+      "type": "object",
+      "description": "Everything else.",
+      "default": "",
+      "properties": {
+        "threads": {
+          "type": "integer",
+          "default": 4,
+          "minimum": 4,
+          "description": "Number of CPU threads to use for the alignment step.\n\nThe alignment process will run with this many threads (note that the memory used by minimap2 scales with the number of threads). The total CPU resources used by the workflow are constrained by the Nextflow executor configuration.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "disable_ping": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable to prevent sending a workflow ping.",
+          "overrides": {
+            "epi2mecloud": {
+              "hidden": true
+            }
+          }
+        },
+        "help": {
+          "type": "boolean",
+          "default": false,
+          "description": "Display help text.",
+          "x-ga4gh-hidden": true
+        },
+        "version": {
+          "type": "boolean",
+          "default": false,
+          "description": "Display version and exit.",
+          "x-ga4gh-hidden": true
+        },
+        "store_dir": {
+          "type": "string",
+          "description": "Unused.",
+          "x-ga4gh-hidden": true,
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        }
+      }
+    }
+  }
+}

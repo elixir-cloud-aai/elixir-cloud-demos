@@ -1,0 +1,1676 @@
+{
+  "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
+  "x-ga4gh-workflow": {
+    "trs_tool_id": "nf-core-sarek",
+    "trs_version_id": "3.12.0",
+    "descriptor_type": "NFL",
+    "descriptor_type_version": "DSL2",
+    "primary_descriptor_path": "main.nf",
+    "checksum": [
+      {
+        "type": "sha-256",
+        "checksum": "72d2bac12ce4b6354c8b1059b27c2329e0d4c1c21235123723b7689894c328cf"
+      }
+    ]
+  },
+  "type": "object",
+  "properties": {
+    "inputs": {
+      "title": "nf-core/sarek pipeline parameters",
+      "description": "An open-source analysis pipeline to detect germline or somatic variants from whole genome or targeted sequencing",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/input_output_options"
+        },
+        {
+          "$ref": "#/$defs/main_options"
+        },
+        {
+          "$ref": "#/$defs/fastq_preprocessing"
+        },
+        {
+          "$ref": "#/$defs/umi_processing"
+        },
+        {
+          "$ref": "#/$defs/preprocessing"
+        },
+        {
+          "$ref": "#/$defs/variant_calling"
+        },
+        {
+          "$ref": "#/$defs/post_variant_calling"
+        },
+        {
+          "$ref": "#/$defs/annotation"
+        },
+        {
+          "$ref": "#/$defs/general_reference_genome_options"
+        },
+        {
+          "$ref": "#/$defs/reference_genome_options"
+        },
+        {
+          "$ref": "#/$defs/institutional_config_options"
+        },
+        {
+          "$ref": "#/$defs/generic_options"
+        }
+      ]
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "multiqc_report": {
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-output-glob": "multiqc/multiqc_report.html"
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "variant_calling/strelka/*/*.variants.vcf.gz"
+        },
+        "genome_variants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "variant_calling/strelka/*/*.genome.vcf.gz"
+        },
+        "recalibrated_crams": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "preprocessing/recalibrated/*/*.recal.cram"
+        },
+        "markduplicates_crams": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "preprocessing/markduplicates/*/*.md.cram"
+        },
+        "reports": {
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          },
+          "x-ga4gh-output-glob": "reports"
+        },
+        "pipeline_info": {
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          },
+          "x-ga4gh-output-glob": "pipeline_info"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "description": "Define where the pipeline should find input data and save output data.\n\nSpecify input samplesheet, step and output folder.",
+      "required": [
+        "step",
+        "outdir"
+      ],
+      "properties": {
+        "input": {
+          "description": "Path to comma-separated file containing information about the samples in the experiment.\n\nA design file with information about the samples in your experiment. Use this parameter to specify the location of the input files. It has to be a comma-separated file with a header row. See [usage docs](https://nf-co.re/sarek/usage#input).\n\nIf no input file is specified, sarek will attempt to locate one in the `{outdir}` directory. If no input should be supplied, i.e. when --step is supplied or --build_only_index, then set --input false",
+          "type": "string",
+          "pattern": "^\\S+\\.(csv|tsv|yaml|yml|json)$",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-tabular-schema": {
+            "title": "nf-core/sarek pipeline - params.input schema",
+            "description": "Schema for the file provided with params.input",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "patient": {
+                  "type": "string",
+                  "pattern": "^\\S+$",
+                  "x-ga4gh-error-message": "Patient ID must be provided, cannot contain spaces and must be a string value"
+                },
+                "sample": {
+                  "type": "string",
+                  "pattern": "^\\S+$",
+                  "x-ga4gh-error-message": "Sample ID must be provided, cannot contain spaces and must be a string value"
+                },
+                "sex": {
+                  "enum": [
+                    "XX",
+                    "XY",
+                    "NA"
+                  ],
+                  "default": "NA",
+                  "type": "string",
+                  "x-ga4gh-error-message": "Sex must be one of 'XX', 'XY', or 'NA'"
+                },
+                "status": {
+                  "type": "integer",
+                  "default": 0,
+                  "enum": [
+                    0,
+                    1
+                  ],
+                  "x-ga4gh-error-message": "Status can only be 0 (normal) or 1 (tumor). Defaults to 0, if none is supplied."
+                },
+                "lane": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "pattern": "^\\S+$",
+                  "description": "Lane identifier used to distinguish between different sequencing runs of the same sample.",
+                  "x-ga4gh-error-message": "Lane identifier cannot contain spaces"
+                },
+                "fastq_1": {
+                  "type": "string",
+                  "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
+                  "x-ga4gh-error-message": "FastQ file for reads 1 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "fastq_2": {
+                  "type": "string",
+                  "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
+                  "x-ga4gh-error-message": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "spring_1": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.f(ast)?q\\.gz.spring$",
+                  "x-ga4gh-error-message": "Gzipped and spring-compressed FastQ file for reads 1 cannot contain spaces, has to be a string, has to exist and must have extension '.fq.gz.spring' or '.fastq.gz.spring'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "spring_2": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.f(ast)?q\\.gz.spring$",
+                  "x-ga4gh-error-message": "Gzipped and spring-compressed FastQ file for reads 2 cannot contain spaces, has to be a string, has to exist and must have extension '.fq.gz.spring' or '.fastq.gz.spring'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "table": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.table$",
+                  "x-ga4gh-error-message": "Recalibration table cannot contain spaces, has to be a string, has to exist and must have extension '.table'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "cram": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.cram$",
+                  "x-ga4gh-error-message": "CRAM file cannot contain spaces, has to be a string, has to exist and must have extension '.cram'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "crai": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.crai$",
+                  "x-ga4gh-error-message": "CRAM index file cannot contain spaces, has to be a string, has to exist and must have extension '.crai'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "bam": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.bam$",
+                  "x-ga4gh-error-message": "BAM file cannot contain spaces, has to be a string, has to exist and must have extension '.bam'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "bai": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.bai$",
+                  "x-ga4gh-error-message": "BAM index file cannot contain spaces, has to be a string, has to exist and must have extension '.bai'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "contamination": {
+                  "type": "number",
+                  "x-ga4gh-error-message": "(1 - tumor purity) must be a value between 0 and 1, set to 0 for normal samples"
+                },
+                "vcf": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.vcf(\\.gz)?$",
+                  "x-ga4gh-error-message": "VCF file for reads 1 cannot contain spaces, has to be a string, has to exist and must have extension '.vcf' or '.vcf.gz'",
+                  "x-ga4gh-file": {
+                    "kind": "file"
+                  }
+                },
+                "variantcaller": {
+                  "type": "string"
+                }
+              },
+              "anyOf": [
+                {
+                  "dependentRequired": {
+                    "lane": [
+                      "fastq_1"
+                    ]
+                  }
+                },
+                {
+                  "dependentRequired": {
+                    "lane": [
+                      "spring_1"
+                    ]
+                  }
+                },
+                {
+                  "dependentRequired": {
+                    "lane": [
+                      "bam"
+                    ]
+                  }
+                }
+              ],
+              "dependentRequired": {
+                "fastq_2": [
+                  "fastq_1"
+                ],
+                "spring_2": [
+                  "spring_1"
+                ]
+              },
+              "required": [
+                "patient",
+                "sample"
+              ]
+            }
+          }
+        },
+        "input_restart": {
+          "type": "string",
+          "description": "Automatic retrieval for restart",
+          "pattern": "^\\S+\\.(csv|tsv|yaml|yml|json)$",
+          "x-ga4gh-hidden": true,
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-tabular-schema": {
+            "$ref": "#/$defs/input_output_options/properties/input/x-ga4gh-tabular-schema"
+          }
+        },
+        "step": {
+          "type": "string",
+          "default": "mapping",
+          "description": "Starting step\n\nThe pipeline starts from this step and then runs through the possible subsequent steps.",
+          "enum": [
+            "mapping",
+            "markduplicates",
+            "prepare_recalibration",
+            "recalibrate",
+            "variant_calling",
+            "annotate"
+          ],
+          "x-ga4gh-description-format": "markdown"
+        },
+        "outdir": {
+          "type": "string",
+          "description": "The output directory where the results will be saved. You have to use absolute paths to storage on Cloud infrastructure.",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        }
+      },
+      "x-ga4gh-description-format": "markdown"
+    },
+    "main_options": {
+      "title": "Main options",
+      "type": "object",
+      "description": "Most common options used for the pipeline",
+      "default": "",
+      "properties": {
+        "split_fastq": {
+          "type": "integer",
+          "oneOf": [
+            {
+              "minimum": 250
+            },
+            {
+              "const": 0
+            }
+          ],
+          "default": 50000000,
+          "description": "Specify how many reads each split of a FastQ file contains. Set 0 to turn off splitting at all.\n\nUse the the tool FastP to split FASTQ file by number of reads. This parallelizes across fastq file shards speeding up mapping. Note although the minimum value is 250 reads, if you have fewer than 250 reads a single FASTQ shard will still be created.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "nucleotides_per_second": {
+          "type": "integer",
+          "description": "Estimate interval size.\n\nIntervals are parts of the chopped up genome used to speed up preprocessing and variant calling. See `--intervals` for more info. \n\nChanging this parameter, changes the number of intervals that are grouped and processed together. Bed files from target sequencing can contain thousands or small intervals. Spinning up a new process for each can be quite resource intensive. Instead it can be desired to process small intervals together on larger nodes. \nIn order to make use of this parameter, no runtime estimate can be present in the bed file (column 5). ",
+          "default": 200000,
+          "minimum": 1,
+          "x-ga4gh-description-format": "markdown"
+        },
+        "intervals": {
+          "type": [
+            "string",
+            "boolean"
+          ],
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S+\\.(bed|interval_list)$",
+              "x-ga4gh-file": {
+                "kind": "file"
+              }
+            },
+            {
+              "enum": [
+                "false",
+                false
+              ]
+            }
+          ],
+          "description": "Path to target bed file in case of whole exome or targeted sequencing or intervals file.\n\nTo speed up preprocessing and variant calling processes, the execution is parallelized across a reference chopped into smaller pieces.\n\nParts of preprocessing and variant calling are done by these intervals, the different resulting files are then merged.\nThis can parallelize processes, and push down wall clock time significantly.\n\nWe are aligning to the whole genome, and then run Base Quality Score Recalibration and Variant Calling on the supplied regions.\n\n**Whole Genome Sequencing:**\n\nThe (provided) intervals are chromosomes cut at their centromeres (so each chromosome arm processed separately) also additional unassigned contigs.\n\nWe are ignoring the `hs37d5` contig that contains concatenated decoy sequences.\n\nThe calling intervals can be defined using a .list or a BED file.\nA .list file contains one interval per line in the format `chromosome:start-end` (1-based coordinates).\nA BED file must be a tab-separated text file with one interval per line.\nThere must be at least three columns: chromosome, start, and end (0-based coordinates).\nAdditionally, the score column of the BED file can be used to provide an estimate of how many seconds it will take to call variants on that interval.\nThe fourth column remains unused.\nThe BED file is sorted in reference order before use, and the pipeline stops early if it contains contigs missing from the reference or intervals past the end of a contig.\n\n```\n|chr1|10000|207666|NA|47.3|\n```\nThis indicates that variant calling on the interval chr1:10001-207666 takes approximately 47.3 seconds.\n\nThe runtime estimate is used in two different ways.\nFirst, when there are multiple consecutive intervals in the file that take little time to compute, they are processed as a single job, thus reducing the number of processes that needs to be spawned.\nSecond, the jobs with largest processing time are started first, which reduces wall-clock time.\nIf no runtime is given, a time of 200000 nucleotides per second is assumed. See `--nucleotides_per_second` on how to customize this.\nActual figures vary from 2 nucleotides/second to 30000 nucleotides/second.\nIf you prefer, you can specify the full path to your reference genome when you run the pipeline:\n\n> **NB** If none provided, will be generated automatically from the FASTA reference\n> **NB** Use --no_intervals to disable automatic generation.\n> **NB** Use `--intervals false` to ignore the intervals from `--genome` and generate them from the FASTA reference.\n\n**Targeted Sequencing:**\n\nThe recommended flow for targeted sequencing data is to use the workflow as it is, but also provide a `BED` file containing targets for all steps using the `--intervals` option. In addition, the parameter `--wes` should be set.\nIt is advised to pad the variant calling regions (exons or target) to some extent before submitting to the workflow.\n\nThe procedure is similar to whole genome sequencing, except that only BED file are accepted. See above for formatting description.\nAdding every exon as an interval in case of `WES` can generate >200K processes or jobs, much more forks, and similar number of directories in the Nextflow work directory. These are appropriately  grouped together to reduce number of processes run in parallel (see above and `--nucleotides_per_second` for details). \nFurthermore, primers and/or baits are not 100% specific, (certainly not for MHC and KIR, etc.), quite likely there going to be reads mapping to multiple locations.\nIf you are certain that the target is unique for your genome (all the reads will certainly map to only one location), and aligning to the whole genome is an overkill, it is actually better to change the reference itself.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "no_intervals": {
+          "type": "boolean",
+          "description": "Disable usage of intervals.\n\nIntervals are parts of the chopped up genome used to speed up preprocessing and variant calling. See `--intervals` for more info. \n\nIf  `--no_intervals` is set no intervals will be taken into account for speed up or data processing.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "wes": {
+          "type": "boolean",
+          "description": "Enable when exome or panel data is provided.\n\nWith this parameter flags in various tools are set for targeted sequencing data. It is recommended to enable for whole-exome and panel data analysis.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "tools": {
+          "type": "string",
+          "description": "Tools to use for contamination removal, duplicate marking, variant calling and/or for annotation.\n\nMultiple tools separated with commas.\n\n**Variant Calling:**\n\nGermline variant calling can currently be performed with the following variant callers:\n- SNPs/Indels: DeepVariant, FreeBayes, GATK HaplotypeCaller, mpileup, Sentieon Haplotyper, Parabricks DeepVariant, Parabricks Haplotypecaller \n- Structural Variants: indexcov, Manta, TIDDIT\n- Copy-number: CNVKit\n\nTumor-only somatic variant calling can currently be performed with the following variant callers:\n- SNPs/Indels: FreeBayes, Lofreq, mpileup, Mutect2, Sentieon TNScope, Strelka\n- Structural Variants: Manta, Sentieon TNScope, TIDDIT\n- Copy-number: CNVKit, ControlFREEC\n- Microsatellite Instability: MSIsensor2\n\nSomatic variant calling can currently only be performed with the following variant callers:\n- SNPs/Indels: DeepSomatic, FreeBayes, Mutect2, Parabricks DeepSomatic, Parabricks MutectCaller, Sentieon TNScope, Strelka2 \n- Structural variants: Manta, TIDDIT\n- Copy-Number: ASCAT, CNVKit, Control-FREEC, Sentieon TNScope \n- Microsatellite Instability: MSIsensorpro\n\n> **NB** DeepSomatic and Parabricks DeepSomatic support paired short-read WGS and WES only. Parabricks DeepSomatic requires an NVIDIA GPU.\n\n**Annotation:**\n \n- snpEff, VEP, merge (both consecutively), and bcftools annotate (needs `--bcftools_annotation`).\n\n> **NB** As Sarek will use bgzip and tabix to compress and index VCF files annotated, it expects VCF files to be sorted when starting from `--step annotate`.",
+          "pattern": "^((ascat|bbsplit|bcfann|cnvkit|controlfreec|deepsomatic|deepvariant|freebayes|haplotypecaller|indexcov|lofreq|manta|merge|mpileup|msisensor2|msisensorpro|muse|mutect2|ngscheckmate|parabricks_deepsomatic|parabricks_deepvariant|parabricks_haplotypecaller|parabricks_mutectcaller|sentieon_dedup|sentieon_dnascope|sentieon_haplotyper|sentieon_tnscope|snpeff|snpsift|strelka|tiddit|vep|varlociraptor)?,?)*(?<!,)$",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "skip_tools": {
+          "type": "string",
+          "description": "Disable specified tools.\n\nMultiple tools can be specified, separated by commas.\n\n> **NB** `--skip_tools baserecalibrator_report` is actually just not saving the reports.\n> **NB** `--skip_tools markduplicates_report` does not skip `MarkDuplicates` but prevent the collection of duplicate metrics that slows down performance.",
+          "pattern": "^((baserecalibrator|baserecalibrator_report|bcftools|dnascope_filter|documentation|fastqc|haplotypecaller_filter|haplotyper_filter|markduplicates|markduplicates_report|mosdepth|multiqc|samtools|vcftools|versions)?,?)*(?<!,)$",
+          "x-ga4gh-description-format": "markdown"
+        }
+      }
+    },
+    "fastq_preprocessing": {
+      "title": "FASTQ Preprocessing",
+      "type": "object",
+      "description": "Trim fastq file or handle UMIs",
+      "properties": {
+        "trim_fastq": {
+          "type": "boolean",
+          "description": "Run FastP for read trimming\n\nUse this to perform adapter trimming. Adapter are detected automatically by using the FastP flag `--detect_adapter_for_pe`. For more info see [FastP](https://github.com/OpenGene/fastp).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "clip_r1": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Remove bp from the 5' end of read 1\n\nThis may be useful if the qualities were very poor, or if there is some sort of unwanted bias at the 5' end. Corresponds to the FastP flag `--trim_front1`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "clip_r2": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Remove bp from the 5' end of read 2\n\nThis may be useful if the qualities were very poor, or if there is some sort of unwanted bias at the 5' end. Corresponds to the FastP flag `--trim_front2`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "three_prime_clip_r1": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Remove bp from the 3' end of read 1\n\nThis may remove some unwanted bias from the 3'.  Corresponds to the FastP flag `--trim_tail1`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "three_prime_clip_r2": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Remove bp from the 3' end of read 2\n\nThis may remove some unwanted bias from the 3' end. Corresponds to the FastP flag `--trim_tail2`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "trim_nextseq": {
+          "type": "boolean",
+          "description": "Removing poly-G tails.\n\nDetectS polyG in read tails and trim them. Corresponds to the FastP flag `--trim_poly_g`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "length_required": {
+          "type": "integer",
+          "default": 15,
+          "minimum": 1,
+          "description": "Minimum length of reads to keep\n\nThis is the minimum length of reads to keep after trimming. Corresponds to the FastP flag `--length_required` (default in FastP is 15bp).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "save_trimmed": {
+          "type": "boolean",
+          "description": "Save trimmed FastQ file intermediates."
+        },
+        "save_split_fastqs": {
+          "type": "boolean",
+          "description": "If set, publishes split FASTQ files. Intended for testing purposes."
+        }
+      }
+    },
+    "umi_processing": {
+      "title": "Unique Molecular Identifiers",
+      "type": "object",
+      "description": "Parameters related to the handling of Unique Molecular Identifiers (UMIs)",
+      "properties": {
+        "umi_read_structure": {
+          "type": "string",
+          "description": "Specify UMI read structure for fgbio UMI consensus read generation\n\nOne structure if UMI is present on one end (i.e. '+T 2M11S+T'), or two structures separated by a blank space if UMIs a present on both ends (i.e. '2M11S+T 2M11S+T'); please note, this does not handle duplex-UMIs.\n\nFor more info on UMI usage in the pipeline, also check docs [here](./docs/usage/#how-to-handle-umis).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "group_by_umi_strategy": {
+          "type": "string",
+          "default": "Adjacency",
+          "description": "Default strategy for fgbio UMI-based consensus read generation ",
+          "enum": [
+            "Identity",
+            "Edit",
+            "Adjacency",
+            "Paired"
+          ]
+        },
+        "umi_in_read_header": {
+          "type": "boolean",
+          "description": "Move UMIs from fastq read headers to a tag prior to deduplication.\n\nSet to true if UMIs are already present in the header of the read, for instance from using OverrideCycles in bclconvert or umi_tools/extract.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "umi_location": {
+          "type": "string",
+          "description": "Location of the UMI(s) to be extracted with fastp.\n\nUse if UMIs are not present in the read header, but in a specific location within the reads/fastq header index. This will be used to extract UMIs from reads or index in the fastq header and store them in the RX tag.",
+          "enum": [
+            "read1",
+            "read2",
+            "per_read",
+            "index1",
+            "index2",
+            "per_index"
+          ],
+          "x-ga4gh-description-format": "markdown"
+        },
+        "umi_length": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Length of the UMI(s) in the read.\n\nIf UMIs are being extracted using fastp, specify the length of the UMI here. This will be used to extract UMIs from reads and store them in the RX tag.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "umi_base_skip": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of bases to skip after the UMI(s) in the read when extracting with fastp.\n\nIf UMIs are being extracted using fastp, specify the number of bases to skip after the UMI here. This will trim some bases after the UMI.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "umi_tag": {
+          "type": "string",
+          "description": "Tag detailing where UMIs are present inside the bam/cram file (e.g. RX).\n\nIf UMIs are already present in the cram/bam file, this details the tag which will be used in GATK MarkDuplicates and Sentieon dedup. This should be set to RX if restarting from bam files where the UMIs have been extracted by the umi_in_read_header or umi_length options. Note this is not compatible with MarkDuplicates Spark.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "bbsplit_fasta_list": {
+          "type": "string",
+          "description": "Path to comma-separated file containing a list of reference genomes to filter reads against with BBSplit. You have to also explicitly set `--tools bbsplit` if you want to use BBSplit.\n\nThe file should contain 2 columns: short name and full path to reference genome(s) e.g. \n```\nmm10,/path/to/mm10.fa\necoli,/path/to/ecoli.fa\n```",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "bbsplit_index": {
+          "type": "string",
+          "description": "Path to directory or tar.gz archive for pre-built BBSplit index.\n\nThe BBSplit index will have to be built at least once with this pipeline (see `--save_reference` to save index). It can then be provided via `--bbsplit_index` for future runs.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "save_bbsplit_reads": {
+          "type": "boolean",
+          "description": "If this option is specified, FastQ files split by reference will be saved in the results directory."
+        }
+      }
+    },
+    "preprocessing": {
+      "title": "Preprocessing",
+      "type": "object",
+      "description": "Configure preprocessing tools",
+      "default": "",
+      "properties": {
+        "aligner": {
+          "type": "string",
+          "default": "bwa-mem",
+          "enum": [
+            "bwa-mem",
+            "bwa-mem2",
+            "dragmap",
+            "sentieon-bwamem",
+            "parabricks"
+          ],
+          "description": "Specify aligner to be used to map reads to reference genome.\n\nSarek will build missing indices automatically if not provided. Set `--bwa false` if indices should be (re-)built.\nIf DragMap is selected as aligner, it is recommended to skip baserecalibration with `--skip_tools baserecalibrator`. For more info see [here](https://gatk.broadinstitute.org/hc/en-us/articles/4407897446939--How-to-Run-germline-single-sample-short-variant-discovery-in-DRAGEN-mode).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "save_mapped": {
+          "type": "boolean",
+          "description": "Save mapped files.\n\nIf the parameter `--split-fastq` is used, the sharded bam files are merged and converted to CRAM before saving them.\n\nNot compatible with `--use_gatk_spark markduplicates`: Spark markduplicates requires name-sorted input, so the saved mapped alignment would be name-sorted and cannot be indexed.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "save_output_as_bam": {
+          "type": "boolean",
+          "description": "Saves output from mapping (if `--save_mapped`), Markduplicates & Baserecalibration as BAM file instead of CRAM"
+        },
+        "use_gatk_spark": {
+          "type": "string",
+          "description": "Enable usage of GATK Spark implementation for duplicate marking and/or base quality score recalibration\n\nMultiple separated with commas.\n\n> The GATK4 Base Quality Score recalibration tools `Baserecalibrator` and `ApplyBQSR` are currently available as Beta release. Please be aware that `--use_gatk_spark markduplicates` is not compatible with `--save_mapped` (regardless of `--save_output_as_bam`), because Spark requires name-sorted input and the saved mapped alignment cannot be indexed. Use with caution!",
+          "pattern": "^((baserecalibrator|markduplicates)?,?)*(?<!,)$",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "markduplicates_pixel_distance": {
+          "type": "integer",
+          "description": "Pixel distance for GATK MarkDuplicates. Applies to both GATK MarkDuplicates and MarkDuplicatesSpark (`--use_gatk_spark markduplicates`).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "sentieon_consensus": {
+          "type": "boolean",
+          "description": "Generate consensus reads with Sentieon dedup rather than choosing one best read.\n\nIf set, the Sentieon dedup output will combine duplicate reads into single consensus read. This is only relevant if `--tools` contains `sentieon_dedup`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "mosdepth_fast_mode": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Mosdepth fast mode for whole-genome coverage calculations.\n\nFast mode skips internal CIGAR operations and does not correct overlapping mates. Disable this option to account for overlapping read pairs. Whole-exome and targeted sequencing runs with --wes already disable fast mode.",
+          "x-ga4gh-description-format": "markdown"
+        }
+      }
+    },
+    "variant_calling": {
+      "title": "Variant Calling",
+      "type": "object",
+      "description": "Configure variant calling tools",
+      "default": "",
+      "properties": {
+        "only_paired_variant_calling": {
+          "type": "boolean",
+          "description": "If true, skips germline variant calling for matched normal to tumor sample. Normal samples without matched tumor will still be processed through germline variant calling tools.\n\nThis can speed up computation for somatic variant calling with matched normal samples. If false, all normal samples are processed as well through the germline variantcalling tools. If true, only somatic variant calling is done.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_min_base_qual": {
+          "type": "integer",
+          "default": 20,
+          "minimum": 0,
+          "description": "Overwrite Ascat min base quality required for a read to be counted.\n\nFor more details see [here](https://raw.githubusercontent.com/VanLoo-lab/ascat/master/man/ASCAT-manual.pdf)",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_min_counts": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 0,
+          "description": "Overwrite Ascat minimum depth required in the normal for a SNP to be considered.\n\nFor more details, see [here](https://raw.githubusercontent.com/VanLoo-lab/ascat/master/man/ASCAT-manual.pdf).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_min_map_qual": {
+          "type": "integer",
+          "default": 35,
+          "minimum": 0,
+          "description": "Overwrite Ascat min mapping quality required for a read to be counted.\n\nFor more details, see [here](https://raw.githubusercontent.com/VanLoo-lab/ascat/master/man/ASCAT-manual.pdf).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_ploidy": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Overwrite ASCAT ploidy.\n\nASCAT: optional argument to override ASCAT optimization and supply psi parameter (expert parameter, do not adapt unless you know what you are doing). See [here](https://raw.githubusercontent.com/VanLoo-lab/ascat/master/man/ASCAT-manual.pdf)",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_purity": {
+          "type": "number",
+          "description": "Overwrite ASCAT purity.\n\nOverwrites ASCAT's `rho_manual` parameter. Expert use only, see [here](https://raw.githubusercontent.com/VanLoo-lab/ascat/master/man/ASCAT-manual.pdf) for details.\nRequires that `--ascat_ploidy` is set.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_penalty": {
+          "type": "number",
+          "default": 70,
+          "minimum": 0,
+          "description": "Set the penalty for ASCAT segmentation.\n\nControls the sensitivity of ASCAT's ascat.aspcf() function to segment breakpoints. Lower values allow more breakpoints, while higher values favour fewer breakpoints. Default: 70 [see here](https://github.com/VanLoo-lab/ascat/blob/61ddf3b24453eea91134798cc41d4e828a82fa90/ASCAT/R/ascat.aspcf.R#L26).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_chrom_len": {
+          "type": "string",
+          "pattern": "^\\S+\\.(fai|len)$",
+          "description": "Specify a custom chromosome length file.\n\nControl-FREEC requires a file containing all chromosome lengths. By default the fasta.fai is used. If the fasta.fai file contains chromosomes not present in the intervals, it fails (see: https://github.com/BoevaLab/FREEC/issues/106).\n\nIn this case, a custom chromosome length can be specified. It must be of the same format as the fai, but only contain the relevant chromosomes.\n\n\n\n",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "cf_coeff": {
+          "type": "number",
+          "default": 0.05,
+          "description": "Overwrite Control-FREEC coefficientOfVariation\n\nDetails, see [ControlFREEC manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_contamination_adjustment": {
+          "type": "boolean",
+          "description": "Overwrite Control-FREEC contaminationAdjustement\n\nDetails, see [ControlFREEC manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_contamination": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Design known contamination value for Control-FREEC\n\nDetails, see [ControlFREEC manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_minqual": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Minimal sequencing quality for a position to be considered in BAF analysis.\n\nDetails, see [ControlFREEC manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_mincov": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "Minimal read coverage for a position to be considered in BAF analysis.\n\nDetails, see [ControlFREEC manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_ploidy": {
+          "type": "string",
+          "default": "2",
+          "description": "Genome ploidy used by ControlFREEC\n\nIn case of doubt, you can set different values and Control-FREEC will select the one that explains most observed CNAs Example: ploidy=2 , ploidy=2,3,4. For more details, see the [manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cf_window": {
+          "type": "number",
+          "description": "Overwrite Control-FREEC window size.\n\nDetails, see [ControlFREEC manual](http://boevalab.inf.ethz.ch/FREEC/tutorial.html).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "cnvkit_reference": {
+          "type": "string",
+          "pattern": "^\\S+\\.cnn$",
+          "description": "Copy-number reference for CNVkit\n\nhttps://cnvkit.readthedocs.io/en/stable/pipeline.html?highlight=reference.cnn#batch",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "freebayes_filter": {
+          "type": "string",
+          "default": "30",
+          "description": "Filtering expression for vcflib/vcffilter\n\nFreebayes offers a QUAL score for each called variant. The QUAL estimate provides the phred-scaled probability that the locus is not polymorphic provided the data and the model. This is reasonably-well calibrated, so you can specify that you want things where we expect error rates of no more than 1/100 (QUAL > 20) or 1/1000 (QUAL > 30). Where the default setting for sarek is QUAL > 30.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "joint_germline": {
+          "type": "boolean",
+          "description": "Turn on the joint germline variant calling for GATK haplotypecaller\n\nUses all normal germline samples (as designated by `status` in the input csv) in the joint germline variant calling process.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "joint_mutect2": {
+          "type": "boolean",
+          "description": "Runs Mutect2 in joint (multi-sample) mode for better concordance among variant calls of tumor samples from the same patient. Mutect2 outputs will be stored in a subfolder named with patient ID under `variant_calling/mutect2/` folder. Only a single normal sample per patient is allowed. Tumor-only mode is also supported."
+        },
+        "ignore_soft_clipped_bases": {
+          "type": "boolean",
+          "description": "Do not analyze soft clipped bases in the reads for GATK Mutect2.\n\nuse the `--dont-use-soft-clipped-bases` params with GATK Mutect2.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "force_call_alleles": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "VCF (bgzipped) of alleles to force-call with GATK Mutect2 and Parabricks MutectCaller.\n\nPassed to Mutect2 with `--alleles` and to Parabricks MutectCaller with `--mutect-alleles`. The caller force-calls all alleles in this VCF in addition to the variants it discovers, and emits them regardless of evidence. Force-called sites still go through `FilterMutectCalls`, so alleles without support carry a filter tag instead of `PASS`. Parabricks MutectCaller requires `##contig` header lines with lengths matching the reference.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "force_call_alleles_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Index of the force-call alleles VCF for GATK Mutect2 and Parabricks MutectCaller.\n\nIf none provided, will be generated automatically from the force-call alleles bgzipped VCF file.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "pon": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "Panel-of-normals VCF (bgzipped) for GATK Mutect2\n\nWithout PON, calls are still filtered with FilterMutectCalls, but sites recurrent in normals are not flagged.\nIt is highly recommended to make your own PON, as it depends on sequencer and library preparation.\n\nThe pipeline is shipped with a panel-of-normals for `--genome GATK.GRCh38` provided by [GATK](https://gatk.broadinstitute.org/hc/en-us/articles/360035890631-Panel-of-Normals-PON-). \n\nSee [PON documentation](https://gatk.broadinstitute.org/hc/en-us/articles/360042479112-CreateSomaticPanelOfNormals-BETA)\n> **NB** PON file should be bgzipped.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "pon_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Index of PON panel-of-normals VCF.\n\nIf none provided, will be generated automatically from the PON bgzipped VCF file.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "sentieon_haplotyper_emit_mode": {
+          "type": "string",
+          "default": "variant",
+          "description": "Option for selecting output and emit-mode of Sentieon's Haplotyper.\n\nThe option `--sentieon_haplotyper_emit_mode` can be set to the same string values as the Haplotyper's `--emit_mode`. To output both a vcf and a gvcf, specify both a vcf-option (currently, `all`, `confident` and `variant`) and `gvcf`. For example, to obtain a vcf and gvcf one could set `--sentieon_haplotyper_emit_mode` to `variant, gvcf`.",
+          "pattern": "^(all|confident|gvcf|variant|gvcf,all|gvcf,confident|gvcf,variant|all,gvcf|confident,gvcf|variant,gvcf)(?<!,)$",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "sentieon_dnascope_emit_mode": {
+          "type": "string",
+          "default": "variant",
+          "description": "Option for selecting output and emit-mode of Sentieon's Dnascope.\n\nThe option `--sentieon_dnascope_emit_mode` can be set to the same string values as the Dnascope's `--emit_mode`. To output both a vcf and a gvcf, specify both a vcf-option (currently, `all`, `confident` and `variant`) and `gvcf`. For example, to obtain a vcf and gvcf one could set `--sentieon_dnascope_emit_mode` to `variant, gvcf`.",
+          "pattern": "^(all|confident|gvcf|variant|gvcf,all|gvcf,confident|gvcf,variant|all,gvcf|confident,gvcf|variant,gvcf)(?<!,)$",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "sentieon_dnascope_pcr_indel_model": {
+          "type": "string",
+          "default": "CONSERVATIVE",
+          "description": "Option for selecting the PCR indel model used by Sentieon Dnascope.\n\nPCR indel model used to weed out false positive indels more or less aggressively. The possible MODELs are: NONE (used for PCR free samples), and HOSTILE, AGGRESSIVE and CONSERVATIVE, in order of decreasing aggressiveness. The default value is CONSERVATIVE.",
+          "pattern": "^(NONE|HOSTILE|AGGRESSIVE|CONSERVATIVE)(?<!,)$",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "gatk_pcr_indel_model": {
+          "type": "string",
+          "default": "CONSERVATIVE",
+          "description": "Option for selecting the PCR indel model used by GATK HaplotypeCaller.",
+          "x-ga4gh-description-format": "markdown"
+        }
+      }
+    },
+    "post_variant_calling": {
+      "title": "Post variant calling",
+      "type": "object",
+      "description": "Options for tools that run between variant calling and annotation",
+      "default": "",
+      "properties": {
+        "filter_vcfs": {
+          "type": "boolean",
+          "description": "Enable filtering of VCFs with bcftools view\n\nFiltering of all vcf-files from each applied variant-caller using bfctools filter and applying filtering criteria specified in --bcftools_filter_criteria.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "bcftools_filter_criteria": {
+          "type": "string",
+          "default": "-f PASS,.",
+          "description": "Filter criteria. Uses bcftools view filter options. To customize, follow instructions here: https://samtools.github.io/bcftools/bcftools.html#view "
+        },
+        "normalize_vcfs": {
+          "type": "boolean",
+          "description": "Option for normalization of vcf-files.\n\nNormalization of all vcf-files from each applied variant-caller using bfctools norm.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "snv_consensus_calling": {
+          "type": "boolean",
+          "description": "Enable consensus calling of multiple VCF files from one sample\n\nIntersects multiple VCF files from one sample using `bcftools isec`. As consensus criterium `-n+${params.snv_consensus_calling}` is used, meaning a variant is found in this many or more files. For details, visit: https://samtools.github.io/bcftools/bcftools.html#isec",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "consensus_min_count": {
+          "type": "integer",
+          "default": 2,
+          "description": "Minimum number of variant callers calling a variant for consensus results\n\nDetermines the minimum number of variant callers a variant must be called in to be included in the consensus results. As consensus criterium `-n+${params.consensus_min_count}` is used, meaning a variant is found in this many or more files. For details, visit: https://samtools.github.io/bcftools/bcftools.html#isec",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "concatenate_vcfs": {
+          "type": "boolean",
+          "description": "Option for concatenating germline vcf-files.\n\nEnable concatenation of germline vcf-files from each applied variant-caller into one vcf-file using bfctools concat.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "varlociraptor_chunk_size": {
+          "type": "integer",
+          "default": 15,
+          "minimum": 1,
+          "description": "Number of chunks to split the vcf-files for varlociraptor. Minimum 1, indicates no splitting",
+          "x-ga4gh-hidden": true
+        },
+        "varlociraptor_events_tumor_only": {
+          "type": "string",
+          "default": "somatic_tumor_high somatic_tumor_low",
+          "description": "Events to consider for FDR filtering for tumor only samples, must match events described in scenario file."
+        },
+        "varlociraptor_events_somatic": {
+          "type": "string",
+          "default": "somatic_tumor_high somatic_tumor_low",
+          "description": "Events to consider for FDR filtering for somatic samples, must match events described in scenario file."
+        },
+        "varlociraptor_events_germline": {
+          "type": "string",
+          "default": "germline",
+          "description": "Events to consider for FDR filtering for germline samples, must match events described in scenario file."
+        },
+        "varlociraptor_fdr": {
+          "type": "number",
+          "default": 0.05,
+          "description": "The probability to be a false discovery may not exceed the given threshold."
+        },
+        "varlociraptor_scenario_tumor_only": {
+          "type": "string",
+          "description": "Yte compatible scenario file for tumor only samples. Defaults to assets/varlociraptor_tumor_only.yte.yaml"
+        },
+        "varlociraptor_scenario_somatic": {
+          "type": "string",
+          "description": "Yte compatible scenario file for somatic samples. Defaults to assets/varlociraptor_somatic.yte.yaml"
+        },
+        "varlociraptor_scenario_germline": {
+          "type": "string",
+          "description": "Yte compatible scenario file for germline samples. Defaults to assets/varlociraptor_germline.yte.yaml"
+        }
+      }
+    },
+    "annotation": {
+      "title": "Annotation",
+      "type": "object",
+      "description": "",
+      "properties": {
+        "vep_include_fasta": {
+          "type": "boolean",
+          "description": "Allow usage of fasta file for annotation with VEP\n\nBy pointing VEP to a FASTA file, it is possible to retrieve reference sequence locally. This enables VEP to retrieve HGVS notations (--hgvs), check the reference sequence given in input data, and construct transcript models from a GFF or GTF file without accessing a database.\n\nFor details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_cache.html#fasta).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_condel": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP Condel plugin.\n\nCalculates the Consensus Deleteriousness score for missense mutations using SIFT and PolyPhen-2 predictions. For details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#condel).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "condel_config": {
+          "type": "string",
+          "description": "Path to Condel config file.\n\nTo be used with `--vep_condel`. Path to the Condel plugin configuration file (e.g., condel_SP.conf).",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "vep_dbnsfp": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP dbNSFP plugin.\n\nFor details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#dbnsfp).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "dbnsfp": {
+          "type": "string",
+          "pattern": "^\\S+\\.gz$",
+          "description": "Path to dbNSFP processed file.\n\nWill not work without a provided `dbnsfp_tbi`. To be used with `--vep_dbnsfp`.\ndbNSFP files and more information are available at https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#dbnsfp and https://sites.google.com/site/jpopgen/dbNSFP/",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "dbnsfp_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.gz\\.(csi|tbi)$",
+          "description": "Path to dbNSFP tabix indexed file.\n\nTo be used with `--vep_dbnsfp`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "dbnsfp_consequence": {
+          "type": "string",
+          "description": "Consequence to annotate with\n\nTo be used with `--vep_dbnsfp`.\nThis params is used to filter/limit outputs to a specific effect of the variant.\nThe set of consequence terms is defined by the Sequence Ontology and an overview of those used in VEP can be found here: https://www.ensembl.org/info/genome/variation/prediction/predicted_data.html\nIf one wants to filter using several consequences, then separate those by using '&' (i.e. 'consequence=3_prime_UTR_variant&intron_variant'.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "dbnsfp_fields": {
+          "type": "string",
+          "description": "Fields to annotate with\n\nTo be used with `--vep_dbnsfp`.\nThis params can be used to retrieve individual values from the dbNSFP file. The values correspond to the name of the columns in the dbNSFP file and are separated by comma.\nThe column names might differ between the different dbNSFP versions. Please check the Readme.txt file, which is provided with the dbNSFP file, to obtain the correct column names. The Readme file contains also a short description of the provided values and the version of the tools used to generate them.\n\nDefault value are explained below:\n\nrs_dbSNP - rs number from dbSNP\nHGVSc_VEP - HGVS coding variant presentation from VEP. Multiple entries separated by ';', corresponds to Ensembl_transcriptid\nHGVSp_VEP - HGVS protein variant presentation from VEP. Multiple entries separated by ';', corresponds to Ensembl_proteinid\n1000Gp3_EAS_AF - Alternative allele frequency in the 1000Gp3 East Asian descendent samples\n1000Gp3_AMR_AF - Alternative allele counts in the 1000Gp3 American descendent samples\nLRT_score - Original LRT two-sided p-value (LRTori), ranges from 0 to 1\nGERP++_RS - Conservation score. The larger the score, the more conserved the site, ranges from -12.3 to 6.17\ngnomAD_exomes_AF - Alternative allele frequency in the whole gnomAD exome samples.",
+          "default": "rs_dbSNP,HGVSc_VEP,HGVSp_VEP,1000Gp3_EAS_AF,1000Gp3_AMR_AF,LRT_score,GERP++_RS,gnomAD_exomes_AF",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_loftee": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP LOFTEE plugin.\n\nFor details, see [here](https://github.com/konradjk/loftee).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_mastermind": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP Mastermind plugin.\n\nRetrieves Mastermind Genomic Search Engine citation counts for variants. For details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#mastermind).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "mastermind_file": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "Path to Mastermind cited variants VCF file.\n\nTo be used with `--vep_mastermind`. Download from https://www.genomenon.com/cvr/. File must be bgzipped and tabix indexed.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "mastermind_mutations": {
+          "type": "boolean",
+          "description": "Mastermind plugin mutations parameter.\n\nSet to true to return citations for all mutations/transcripts (default: false, matches specific mutation). To be used with `--vep_mastermind`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "mastermind_var_iden": {
+          "type": "boolean",
+          "description": "Mastermind plugin var_iden parameter.\n\nSet to true to return only Mastermind variant identifiers as gene:key format (default: false). To be used with `--vep_mastermind`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "mastermind_url": {
+          "type": "boolean",
+          "description": "Mastermind plugin url parameter.\n\nSet to 1 to return the built Mastermind URL (default: 0). To be used with `--vep_mastermind`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_phenotypes": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP Phenotypes plugin.\n\nRetrieves overlapping phenotype information from Ensembl's phenotype annotation databases. For details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#phenotypes).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "phenotypes_file": {
+          "type": "string",
+          "pattern": "^\\S+\\.(gff|gvf)(\\.gz)?$",
+          "description": "Path to phenotype annotation GFF/GVF file.\n\nOptional parameter for `--vep_phenotypes`. If not specified, the plugin automatically downloads phenotype data files on first run.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "phenotypes_file_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.(gff|gvf)\\.gz\\.(csi|tbi)$",
+          "description": "Path to phenotype annotation tabix indexed file.\n\nRequired when using a gzipped `--phenotypes_file`. To be used with `--vep_phenotypes`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "phenotypes_include_types": {
+          "type": "string",
+          "pattern": "^((Gene|Variation|QTL|StructuralVariation|SupportingStructuralVariation|RegulatoryFeature)?&?)*(?<!&)$",
+          "description": "Phenotypes plugin feature types to include.\n\n&-separated list of feature types to include (e.g., 'Gene&Variation'). Options: Gene, Variation, QTL, StructuralVariation, SupportingStructuralVariation, RegulatoryFeature. To be used with `--vep_phenotypes`.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_spliceai": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP SpliceAI plugin.\n\nFor details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#spliceai).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "spliceai_snv": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "Path to spliceai raw scores snv file.\n\nTo be used with `--vep_spliceai`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "spliceai_snv_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.(csi|tbi)$",
+          "description": "Path to spliceai raw scores snv tabix indexed file.\n\nTo be used with `--vep_spliceai`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "spliceai_indel": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "Path to spliceai raw scores indel file.\n\nTo be used with `--vep_spliceai`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "spliceai_indel_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.(csi|tbi)$",
+          "description": "Path to spliceai raw scores indel tabix indexed file.\n\nTo be used with `--vep_spliceai`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "vep_spliceregion": {
+          "type": "boolean",
+          "description": "Enable the use of the VEP SpliceRegion plugin.\n\nFor details, see [here](https://www.ensembl.org/info/docs/tools/vep/script/vep_plugins.html#spliceregion) and [here](https://www.ensembl.info/2018/10/26/cool-stuff-the-vep-can-do-splice-site-variant-annotation/).",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_custom_args": {
+          "type": "string",
+          "default": "--everything --filter_common --per_gene --total_length --offline --format vcf",
+          "description": "Add an extra custom argument to VEP.\n\nUsing this params you can add custom args to VEP.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_version": {
+          "type": "string",
+          "default": "116.3-0",
+          "description": "Should reflect the VEP version used in the container.\n\nUsed by the loftee plugin which needs the full path to the VEP installation (e.g. `/opt/conda/share/ensembl-vep-${vep_version}`). Update this when the VEP container version changes.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "outdir_cache": {
+          "type": "string",
+          "description": "The output directory where the cache will be saved. You have to use absolute paths to storage on Cloud infrastructure.",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "vep_out_format": {
+          "type": "string",
+          "default": "vcf",
+          "description": "VEP output-file format.\n\nSets the format of the output-file from VEP. Available formats: json, tab and vcf.",
+          "enum": [
+            "json",
+            "tab",
+            "vcf"
+          ],
+          "x-ga4gh-description-format": "markdown"
+        },
+        "bcftools_annotations": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "A vcf file containing custom annotations to be used with bcftools annotate. Needs to be bgzipped.",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "bcftools_annotations_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Index file for `bcftools_annotations`",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "bcftools_columns": {
+          "type": "string",
+          "description": "Optional text file with list of columns to use from `bcftools_annotations`, one name per row"
+        },
+        "bcftools_header_lines": {
+          "type": "string",
+          "description": "Text file with the header lines of `bcftools_annotations`"
+        },
+        "snpsift_databases": {
+          "type": "string",
+          "pattern": "^\\S+\\.csv$",
+          "description": "Path to CSV samplesheet specifying SnpSift annotation databases.\n\nCSV with columns: vcf (required), fields (required if vardb not provided, semicolon-separated INFO fields), tbi (optional, defaults to vcf.tbi), prefix (optional, prefix for annotated fields), vardb (optional, path to pre-built .snpsift.vardb directory). If vardb is empty, the database will be built automatically. See assets/snpsift_databases_example.csv.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-tabular-schema": {
+            "title": "nf-core/sarek - params.snpsift_databases schema",
+            "description": "Schema for the SnpSift annotation databases CSV samplesheet",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "vcf": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.vcf(\\.gz)?$",
+                  "x-ga4gh-error-message": "VCF file path must be provided and end with .vcf or .vcf.gz"
+                },
+                "tbi": {
+                  "type": "string",
+                  "pattern": "^\\S+\\.tbi$",
+                  "x-ga4gh-error-message": "Index file must end with .tbi"
+                },
+                "fields": {
+                  "type": "string",
+                  "x-ga4gh-error-message": "Semicolon-separated INFO field names to extract (e.g., DP;AF;MQ)"
+                },
+                "prefix": {
+                  "type": "string",
+                  "x-ga4gh-error-message": "Prefix for annotated field names"
+                },
+                "vardb": {
+                  "type": "string",
+                  "x-ga4gh-error-message": "Path to pre-built .snpsift.vardb directory",
+                  "x-ga4gh-file": {
+                    "kind": "directory"
+                  }
+                }
+              },
+              "required": [
+                "vcf"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "general_reference_genome_options": {
+      "title": "General reference genome options",
+      "type": "object",
+      "description": "General options to interact with reference genomes.",
+      "default": "",
+      "properties": {
+        "igenomes_base": {
+          "type": "string",
+          "description": "The base path to the igenomes reference files",
+          "default": "s3://ngi-igenomes/igenomes/"
+        },
+        "igenomes_ignore": {
+          "type": "boolean",
+          "description": "Do not load the iGenomes reference config.\n\nDo not load `igenomes.config` when running the pipeline. You may choose this option if you observe clashes between custom parameters and those supplied in `igenomes.config`. **NB** You can then run `Sarek` by specifying at least a FASTA genome file",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "save_reference": {
+          "type": "boolean",
+          "description": "Save built references.\n\nSet this parameter, if you wish to save all computed reference files. This is useful to avoid re-computation on future runs.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "build_only_index": {
+          "type": "boolean",
+          "description": "Only built references.\n\nSet this parameter, if you wish to compute and save all computed reference files. No alignment or any other downstream steps will be performed.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "download_cache": {
+          "type": "boolean",
+          "description": "Download annotation cache.\n\nSet this parameter, if you wish to download annotation cache.\nUsing this parameter will download cache even if --snpeff_cache and --vep_cache are provided.",
+          "x-ga4gh-description-format": "markdown"
+        }
+      }
+    },
+    "reference_genome_options": {
+      "title": "Reference genome options",
+      "type": "object",
+      "description": "Reference genome related files and options required for the workflow. If you use AWS iGenomes, this has already been set for you appropriately.\n\nThe pipeline config files come bundled with paths to the Illumina iGenomes reference index files.\nThe configuration is set up to use the AWS-iGenomes resource\ncf https://ewels.github.io/AWS-iGenomes/.",
+      "properties": {
+        "genome": {
+          "type": "string",
+          "description": "Name of iGenomes reference.\n\nIf using a reference genome configured in the pipeline using iGenomes, use this parameter to give the ID for the reference. This is then used to build the full paths for all required reference genome files e.g. `--genome GRCh38`.\n\nSee the [nf-core website docs](https://nf-co.re/usage/reference_genomes) for more details.",
+          "default": "GATK.GRCh38",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_genome": {
+          "type": "string",
+          "description": "ASCAT genome.\n\nMust be set to run ASCAT, either hg19 or hg38.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "enum": [
+            "hg19",
+            "hg38"
+          ],
+          "x-ga4gh-description-format": "markdown"
+        },
+        "ascat_alleles": {
+          "type": "string",
+          "pattern": "^\\S+\\.zip$",
+          "description": "Path to ASCAT allele zip file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "ascat_loci": {
+          "type": "string",
+          "pattern": "^\\S+\\.zip$",
+          "description": "Path to ASCAT loci zip file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "ascat_loci_gc": {
+          "type": "string",
+          "pattern": "^\\S+\\.zip$",
+          "description": "Path to ASCAT GC content correction file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "ascat_loci_rt": {
+          "type": "string",
+          "pattern": "^\\S+\\.zip$",
+          "description": "Path to ASCAT RT (replictiming) correction file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "bwa": {
+          "type": "string",
+          "description": "Path to BWA mem indices.\n\nIf you wish to recompute indices available on igenomes, set `--bwa false`.\n\n> **NB** If none provided, will be generated automatically from the FASTA reference. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "bwamem2": {
+          "type": "string",
+          "description": "Path to bwa-mem2 mem indices.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.\n\nIf you wish to recompute indices available on igenomes, set `--bwamem2 false`.\n\n> **NB** If none provided, will be generated automatically from the FASTA reference, if `--aligner bwa-mem2` is specified. Combine with `--save_reference` to save for future runs.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "chr_dir": {
+          "type": "string",
+          "description": "Path to chromosomes folder used with ControLFREEC.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "dbsnp": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "Path to dbsnp file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "dbsnp_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Path to dbsnp index.\n\n> **NB** If none provided, will be generated automatically from the dbsnp file. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "dbsnp_vqsr": {
+          "type": "string",
+          "description": "Label string for VariantRecalibration (haplotypecaller joint variant calling).\n\nIf you use AWS iGenomes, this has already been set for you appropriately."
+        },
+        "dict": {
+          "type": "string",
+          "pattern": "^\\S+\\.dict$",
+          "description": "Path to FASTA dictionary file.\n\n> **NB** If none provided, will be generated automatically from the FASTA reference. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "dragmap": {
+          "type": "string",
+          "description": "Path to dragmap indices.\n\nIf you wish to recompute indices available on igenomes, set `--dragmap false`.\n\n> **NB** If none provided, will be generated automatically from the FASTA reference, if `--aligner dragmap` is specified. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "fasta": {
+          "type": "string",
+          "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
+          "description": "Path to FASTA genome file.\n\nThis parameter is *mandatory* if `--genome` is not specified.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.\n\n> **NB** When using a custom FASTA without an igenomes genome, you must also set `--genome null` and `--igenomes_ignore`.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "fasta_fai": {
+          "type": "string",
+          "description": "Path to FASTA reference index.\n\n> **NB** If none provided, will be generated automatically from the FASTA reference. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "germline_resource": {
+          "type": "string",
+          "pattern": "\\S+\\.vcf\\.gz$",
+          "description": "Path to GATK Mutect2 and Parabricks MutectCaller Germline Resource File.\n\nThe germline resource VCF file (bgzipped and tabixed) needed by GATK4 Mutect2 is a collection of calls that are likely present in the sample, with allele frequencies.\nThe AF info field must be present.\nIt is also used by GATK GetPileupSummaries for contamination estimation, unless `--contamination_resource` is provided.\nYou can find a smaller, stripped gnomAD VCF file (most of the annotation is removed and only calls signed by PASS are stored) in the AWS iGenomes Annotation/GermlineResource folder.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "germline_resource_tbi": {
+          "type": "string",
+          "pattern": "\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Path to GATK Mutect2 and Parabricks MutectCaller Germline Resource Index.\n\n> **NB** If none provided, will be generated automatically from the Germline Resource file, if provided. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "contamination_resource": {
+          "type": "string",
+          "pattern": "\\S+\\.vcf\\.gz$",
+          "description": "Path to the common germline variant sites VCF used by GATK GetPileupSummaries for contamination estimation.\n\nBgzipped VCF of common biallelic SNPs with population allele frequencies in the AF info field, such as `small_exac_common_3.hg38.vcf.gz` from the GATK somatic resource bundle. GetPileupSummaries loads every site of this file within each interval into memory, so a small set of common sites is much faster and lighter than a full af-only gnomAD file.\n\nUsed for contamination estimation after GATK Mutect2 and Parabricks MutectCaller. If not provided, `--germline_resource` is used instead.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "contamination_resource_tbi": {
+          "type": "string",
+          "pattern": "\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Path to the index of the contamination resource VCF.\n\n> **NB** If none provided, will be generated automatically from the contamination resource file, if provided. Combine with `--save_reference` to save for future runs.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "known_indels": {
+          "type": "string",
+          "description": "Path to known indels file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "known_indels_tbi": {
+          "type": "string",
+          "description": "Path to known indels file index.\n\n> **NB** If none provided, will be generated automatically from the known index file, if provided. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "known_indels_vqsr": {
+          "type": "string",
+          "description": "Label string for VariantRecalibration (haplotypecaller joint variant calling). If you use AWS iGenomes, this has already been set for you appropriately."
+        },
+        "known_snps": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz$",
+          "description": "Path to known snps file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "known_snps_tbi": {
+          "type": "string",
+          "pattern": "^\\S+\\.vcf\\.gz\\.tbi$",
+          "description": "Path to known snps file snps.\n\n> **NB** If none provided, will be generated automatically from the known index file, if provided. Combine with `--save_reference` to save for future runs.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "known_snps_vqsr": {
+          "type": "string",
+          "description": "Label string for VariantRecalibration (haplotypecaller joint variant calling).If you use AWS iGenomes, this has already been set for you appropriately."
+        },
+        "mappability": {
+          "type": "string",
+          "pattern": "^\\S+\\.gem$",
+          "description": "Path to Control-FREEC mappability file.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "msisensor2_models": {
+          "type": "string",
+          "description": "Path to models folder used with MSIsensor2.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "msisensorpro_scan": {
+          "type": "string",
+          "description": "Path to scan file used with MSIsensorPro.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "ngscheckmate_bed": {
+          "type": "string",
+          "pattern": "^\\S+\\.bed$",
+          "description": "Path to SNP bed file for sample checking with NGSCheckMate\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "sentieon_dnascope_model": {
+          "type": "string",
+          "pattern": "^\\S+\\.model$",
+          "description": "Machine learning model for Sentieon Dnascope.\n\n It is recommended to use DNAscope with a machine learning model to perform variant calling with higher accuracy by improving the candidate detection and filtering. Sentieon can provide you with a model trained using a subset of the data from the GiAB truth-set found in https://github.com/genome-in-a-bottle. In addition, Sentieon can assist you in the creation of models using your own data, which will calibrate the specifics of your sequencing and bio-informatics processing.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "snpeff_cache": {
+          "type": "string",
+          "default": "s3://annotation-cache/snpeff_cache/",
+          "description": "Path to snpEff cache.\n\nPath to the snpEff cache root containing a subdirectory named ${snpeff_db}, for example GRCh38.99. This parameter does not change the snpEff software version.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "snpeff_db": {
+          "type": "string",
+          "description": "snpEff DB version.\n\nThis is used to specify the database to be use to annotate with.\nAlternatively databases' names can be listed with the `snpEff databases`.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_cache": {
+          "type": "string",
+          "default": "s3://annotation-cache/vep_cache/",
+          "description": "Path to VEP cache.\n\nPath to VEP cache which should contain the relevant species, genome and build directories at the path ${vep_species}/${vep_genome}_${vep_cache_version}\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_cache_preflight_check": {
+          "type": "boolean",
+          "description": "Force preflight check for local VEP cache download"
+        },
+        "vep_cache_version": {
+          "type": "string",
+          "description": "VEP cache version.\n\nAlternative cache version can be used to specify the correct Ensembl Genomes version number as these differ from the concurrent Ensembl/VEP version numbers.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_genome": {
+          "type": "string",
+          "description": "VEP genome.\n\nThis is used to specify the genome when looking for local cache, or cloud based cache.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "vep_species": {
+          "type": "string",
+          "description": "VEP species.\n\nAlternatively species listed in Ensembl Genomes caches can be used.\n\nIf you use AWS iGenomes, this has already been set for you appropriately.",
+          "x-ga4gh-description-format": "markdown"
+        }
+      },
+      "x-ga4gh-description-format": "markdown"
+    },
+    "institutional_config_options": {
+      "title": "Institutional config options",
+      "type": "object",
+      "description": "Parameters used to describe centralised config profiles. These should not be edited.\n\nThe centralised nf-core configuration profiles use a handful of pipeline parameters to describe themselves. This information is then printed to the Nextflow log when you run a pipeline. You should not need to change these values when you run a pipeline.",
+      "properties": {
+        "custom_config_version": {
+          "type": "string",
+          "description": "Git commit id for Institutional configs.",
+          "default": "master",
+          "x-ga4gh-hidden": true
+        },
+        "custom_config_base": {
+          "type": "string",
+          "description": "Base directory for Institutional configs.\n\nIf you're running offline, Nextflow will not be able to fetch the institutional config files from the internet. If you don't need them, then this is not a problem. If you do need them, you should download the files from the repo and tell Nextflow where to find them with this parameter.",
+          "default": "https://raw.githubusercontent.com/nf-core/configs/master",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-hidden": true
+        },
+        "config_profile_name": {
+          "type": "string",
+          "description": "Institutional config name.",
+          "x-ga4gh-hidden": true
+        },
+        "config_profile_description": {
+          "type": "string",
+          "description": "Institutional config description.",
+          "x-ga4gh-hidden": true
+        },
+        "config_profile_contact": {
+          "type": "string",
+          "description": "Institutional config contact information.",
+          "x-ga4gh-hidden": true
+        },
+        "config_profile_url": {
+          "type": "string",
+          "description": "Institutional config URL link.",
+          "x-ga4gh-hidden": true
+        },
+        "test_data_base": {
+          "type": "string",
+          "default": "https://raw.githubusercontent.com/nf-core/test-datasets/sarek3",
+          "description": "Base path / URL for data used in the test profiles\n\nWarning: The `-profile test` samplesheet file itself contains remote paths. Setting this parameter does not alter the contents of that file.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-hidden": true
+        },
+        "modules_testdata_base_path": {
+          "type": "string",
+          "description": "Base path / URL for data used in the modules",
+          "x-ga4gh-hidden": true
+        },
+        "seq_center": {
+          "type": "string",
+          "description": "Sequencing center information to be added to read group (CN field).",
+          "x-ga4gh-hidden": true
+        },
+        "seq_platform": {
+          "type": "string",
+          "default": "ILLUMINA",
+          "description": "Sequencing platform information to be added to read group (PL field).\n\nDefault: ILLUMINA. Will be used to create a proper header for further GATK4 downstream analysis.",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-hidden": true
+        }
+      },
+      "x-ga4gh-description-format": "markdown"
+    },
+    "generic_options": {
+      "title": "Generic options",
+      "type": "object",
+      "description": "Less common options for the pipeline, typically set in a config file.\n\nThese options are common to all nf-core pipelines and allow you to customise some of the core preferences for how the pipeline runs.\n\nTypically these options would be set in a Nextflow config file loaded for all pipeline runs, such as `~/.nextflow/config`.",
+      "properties": {
+        "version": {
+          "type": "boolean",
+          "description": "Display version and exit.",
+          "x-ga4gh-hidden": true
+        },
+        "publish_dir_mode": {
+          "type": "string",
+          "default": "copy",
+          "description": "Method used to save pipeline results to output directory.\n\nThe Nextflow `publishDir` option specifies which intermediate files should be saved to the output directory. This option tells the pipeline what method should be used to move these files. See [Nextflow docs](https://www.nextflow.io/docs/latest/process.html#publishdir) for details.",
+          "enum": [
+            "symlink",
+            "rellink",
+            "link",
+            "copy",
+            "copyNoFollow",
+            "move"
+          ],
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-hidden": true
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address for completion summary.\n\nSet this parameter to your e-mail address to get a summary e-mail with details of the run sent to you when the workflow exits. If set in your user config file (`~/.nextflow/config`) then you don't need to specify this on the command line for every run.",
+          "pattern": "^([a-zA-Z0-9_\\-\\.]+)@([a-zA-Z0-9_\\-\\.]+)\\.([a-zA-Z]{2,5})$",
+          "x-ga4gh-description-format": "markdown"
+        },
+        "email_on_fail": {
+          "type": "string",
+          "description": "Email address for completion summary, only when pipeline fails.\n\nAn email address to send a summary email to when the pipeline is completed - ONLY sent if the pipeline does not exit successfully.",
+          "pattern": "^([a-zA-Z0-9_\\-\\.]+)@([a-zA-Z0-9_\\-\\.]+)\\.([a-zA-Z]{2,5})$",
+          "x-ga4gh-description-format": "markdown",
+          "x-ga4gh-hidden": true
+        },
+        "plaintext_email": {
+          "type": "boolean",
+          "description": "Send plain-text email instead of HTML.",
+          "x-ga4gh-hidden": true
+        },
+        "max_multiqc_email_size": {
+          "type": "string",
+          "description": "File size limit when attaching MultiQC reports to summary emails.",
+          "pattern": "^\\d+(\\.\\d+)?\\.?\\s*(K|M|G|T)?B$",
+          "default": "25.MB",
+          "x-ga4gh-hidden": true
+        },
+        "monochrome_logs": {
+          "type": "boolean",
+          "description": "Do not use coloured log outputs.",
+          "x-ga4gh-hidden": true
+        },
+        "multiqc_title": {
+          "type": "string",
+          "description": "MultiQC report title. Printed as page header, used for filename if not otherwise specified."
+        },
+        "multiqc_config": {
+          "type": "string",
+          "description": "Custom config file to supply to MultiQC.",
+          "x-ga4gh-hidden": true,
+          "x-ga4gh-file": {
+            "kind": "file"
+          }
+        },
+        "multiqc_logo": {
+          "type": "string",
+          "description": "Custom logo file to supply to MultiQC. File name must also be set in the MultiQC config file",
+          "x-ga4gh-hidden": true
+        },
+        "multiqc_methods_description": {
+          "type": "string",
+          "description": "Custom MultiQC yaml file containing HTML including a methods description."
+        },
+        "validate_params": {
+          "type": "boolean",
+          "description": "Boolean whether to validate parameters against the schema at runtime",
+          "default": true,
+          "x-ga4gh-hidden": true
+        },
+        "pipelines_testdata_base_path": {
+          "type": "string",
+          "description": "Base URL or local path to location of pipeline test dataset files",
+          "default": "https://raw.githubusercontent.com/nf-core/test-datasets/",
+          "x-ga4gh-hidden": true
+        },
+        "trace_report_suffix": {
+          "type": "string",
+          "description": "Suffix to add to the trace report filename. Default is the date and time in the format yyyy-MM-dd_HH-mm-ss.",
+          "x-ga4gh-hidden": true
+        },
+        "help": {
+          "type": [
+            "boolean",
+            "string"
+          ],
+          "description": "Display the help message."
+        },
+        "help_full": {
+          "type": "boolean",
+          "description": "Display the full detailed help message."
+        },
+        "show_hidden": {
+          "type": "boolean",
+          "description": "Display hidden parameters in the help message (only works when --help or --help_full are provided)."
+        }
+      },
+      "x-ga4gh-description-format": "markdown"
+    }
+  }
+}

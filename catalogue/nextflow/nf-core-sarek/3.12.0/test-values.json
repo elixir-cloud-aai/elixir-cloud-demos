@@ -1,0 +1,14 @@
+{
+  "modules_testdata_base_path": "https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/",
+  "input": "https://raw.githubusercontent.com/nf-core/sarek/786a11bb4f989751d1c4bb87908ffc6096635ff3/tests/csv/3.0/fastq_single.csv",
+  "igenomes_base": "https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/",
+  "genome": "testdata.nf-core.sarek",
+  "bcftools_annotations": "https://raw.githubusercontent.com/nf-core/test-datasets/modules/data//genomics/sarscov2/illumina/vcf/test2.vcf.gz",
+  "bcftools_annotations_tbi": "https://raw.githubusercontent.com/nf-core/test-datasets/modules/data//genomics/sarscov2/illumina/vcf/test2.vcf.gz.tbi",
+  "bcftools_header_lines": "https://raw.githubusercontent.com/nf-core/sarek/786a11bb4f989751d1c4bb87908ffc6096635ff3/tests/config/bcfann_test_header.txt",
+  "sentieon_dnascope_model": "s3://ngi-igenomes/igenomes/Homo_sapiens/GATK/GRCh38/Annotation/Sentieon/SentieonDNAscopeModel1.1.model",
+  "split_fastq": 0,
+  "tools": "strelka",
+  "outdir": "results",
+  "step": "mapping"
+}

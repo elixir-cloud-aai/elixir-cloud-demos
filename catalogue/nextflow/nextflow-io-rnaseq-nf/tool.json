@@ -1,0 +1,19 @@
+{
+  "name": "nextflow-io/rnaseq-nf",
+  "organization": "Nextflow",
+  "description": "Proof-of-concept RNA-seq workflow of the Nextflow project: Salmon index and quantification, FastQC and MultiQC. https://github.com/nextflow-io/rnaseq-nf",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "nextflow",
+    "test-catalogue",
+    "rna-seq"
+  ],
+  "aliases": [
+    "https://github.com/nextflow-io/rnaseq-nf"
+  ],
+  "versions": []
+}

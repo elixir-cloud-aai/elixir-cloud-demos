@@ -1,0 +1,79 @@
+{
+  "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
+  "x-ga4gh-workflow": {
+    "trs_tool_id": "nextflow-io-rnaseq-nf",
+    "trs_version_id": "v2.4",
+    "descriptor_type": "NFL",
+    "descriptor_type_version": "DSL2",
+    "primary_descriptor_path": "main.nf",
+    "checksum": [
+      {
+        "type": "sha-256",
+        "checksum": "20899a284eca76245b7a63fe82dd04ea40014a2a0de66b1db4c1be1fbbe24ad5"
+      }
+    ]
+  },
+  "type": "object",
+  "properties": {
+    "inputs": {
+      "title": "rnaseq-nf pipeline parameters",
+      "description": "Proof of concept of a RNA-seq pipeline implemented with Nextflow",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/input_output_options"
+        }
+      ]
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "multiqc_report": {
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file"
+          },
+          "x-ga4gh-output-glob": "multiqc_report.html"
+        },
+        "fastqc_reports": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file"
+            }
+          },
+          "x-ga4gh-output-glob": "fastqc_*_logs/*_fastqc.html"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "input_output_options": {
+      "title": "Input/output options",
+      "type": "object",
+      "description": "Define where the pipeline should find input data and save output data.",
+      "properties": {
+        "outdir": {
+          "type": "string",
+          "description": "The output directory where the results will be saved. You have to use absolute paths to storage on Cloud infrastructure.",
+          "default": "results",
+          "x-ga4gh-file": {
+            "kind": "directory"
+          }
+        },
+        "reads": {
+          "type": "string",
+          "description": "The input read-pair files"
+        },
+        "transcriptome": {
+          "type": "string",
+          "description": "The input transcriptome file"
+        },
+        "multiqc": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "fastq": "wf-alignment-demo/fastq",
+  "references": "wf-alignment-demo/references",
+  "out_dir": "output",
+  "disable_ping": true
+}

@@ -1,0 +1,145 @@
+{
+  "name": "nextflow-io/rnaseq-nf v2.4",
+  "description": "Release v2.4 (commit bad0c70). Test inputs: the data bundled with the workflow (its defaults); test-values.json sets only the output directory.",
+  "author": [],
+  "is_production": true,
+  "descriptor_type": [
+    "NFL"
+  ],
+  "descriptor_type_version": {
+    "NFL": [
+      "DSL2"
+    ]
+  },
+  "verified": false,
+  "files": [
+    {
+      "tool_file": {
+        "path": "main.nf",
+        "file_type": "PRIMARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/main.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "20899a284eca76245b7a63fe82dd04ea40014a2a0de66b1db4c1be1fbbe24ad5"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "nextflow.config",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/nextflow.config",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "424f593a3ad11407194091fedff60c2757af88f9ee83a88d00cbb0e621abe383"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "modules/rnaseq.nf",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/modules/rnaseq.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "629e296638d8acc3cbcb48382e1f3ffa1e621d45fdfda08f5d197f3dab9d189a"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "modules/index/main.nf",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/modules/index/main.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "11330419b2b396f0c3df486ee150f050009b91044ea40ae0641db0b832cb03af"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "modules/quant/main.nf",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/modules/quant/main.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "dbb816aa50882c557f5fa6dcc0d5c458ae369180e94c560eac0edbbe9931c6fb"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "modules/fastqc/main.nf",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/modules/fastqc/main.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "91c86af239b2d2a7de346300efb7b9dd10c8724c91741ec78cb53c3daff61f57"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "modules/multiqc/main.nf",
+        "file_type": "SECONDARY_DESCRIPTOR"
+      },
+      "file_wrapper": {
+        "url": "https://raw.githubusercontent.com/nextflow-io/rnaseq-nf/bad0c709877f5091b27db3a7f38118424e242e3c/modules/multiqc/main.nf",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "eba1db87b50247e63ecff77d7de0419438b6710cb9fce207033102aea5e3abe9"
+          }
+        ]
+      },
+      "type": "NFL"
+    },
+    {
+      "tool_file": {
+        "path": "ga4gh-io.schema.json",
+        "file_type": "IO_SCHEMA"
+      },
+      "file_wrapper": {
+        "content": "{\n  \"$schema\": \"https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json\",\n  \"x-ga4gh-workflow\": {\n    \"trs_tool_id\": \"nextflow-io-rnaseq-nf\",\n    \"trs_version_id\": \"v2.4\",\n    \"descriptor_type\": \"NFL\",\n    \"descriptor_type_version\": \"DSL2\",\n    \"primary_descriptor_path\": \"main.nf\",\n    \"checksum\": [\n      {\n        \"type\": \"sha-256\",\n        \"checksum\": \"20899a284eca76245b7a63fe82dd04ea40014a2a0de66b1db4c1be1fbbe24ad5\"\n      }\n    ]\n  },\n  \"type\": \"object\",\n  \"properties\": {\n    \"inputs\": {\n      \"title\": \"rnaseq-nf pipeline parameters\",\n      \"description\": \"Proof of concept of a RNA-seq pipeline implemented with Nextflow\",\n      \"type\": \"object\",\n      \"allOf\": [\n        {\n          \"$ref\": \"#/$defs/input_output_options\"\n        }\n      ]\n    },\n    \"outputs\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"multiqc_report\": {\n          \"type\": \"string\",\n          \"x-ga4gh-file\": {\n            \"kind\": \"file\"\n          },\n          \"x-ga4gh-output-glob\": \"multiqc_report.html\"\n        },\n        \"fastqc_reports\": {\n          \"type\": \"array\",\n          \"items\": {\n            \"type\": \"string\",\n            \"x-ga4gh-file\": {\n              \"kind\": \"file\"\n            }\n          },\n          \"x-ga4gh-output-glob\": \"fastqc_*_logs/*_fastqc.html\"\n        }\n      }\n    }\n  },\n  \"$defs\": {\n    \"input_output_options\": {\n      \"title\": \"Input/output options\",\n      \"type\": \"object\",\n      \"description\": \"Define where the pipeline should find input data and save output data.\",\n      \"properties\": {\n        \"outdir\": {\n          \"type\": \"string\",\n          \"description\": \"The output directory where the results will be saved. You have to use absolute paths to storage on Cloud infrastructure.\",\n          \"default\": \"results\",\n          \"x-ga4gh-file\": {\n            \"kind\": \"directory\"\n          }\n        },\n        \"reads\": {\n          \"type\": \"string\",\n          \"description\": \"The input read-pair files\"\n        },\n        \"transcriptome\": {\n          \"type\": \"string\",\n          \"description\": \"The input transcriptome file\"\n        },\n        \"multiqc\": {\n          \"type\": \"string\"\n        }\n      }\n    }\n  }\n}\n",
+        "checksum": [
+          {
+            "type": "sha-256",
+            "checksum": "cddf354b68d72ad9e1f59b2ef62a6222da03fcbaa578628fb7a0110126a38ef3"
+          }
+        ]
+      },
+      "type": "NFL"
+    }
+  ]
+}
