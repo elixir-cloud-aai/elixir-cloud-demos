@@ -39,9 +39,9 @@ every file. The data are made up; never add real or sensitive data.
 
 The folder [`catalogue/`](catalogue/README.md) describes real-world Nextflow
 workflows (nf-core pipelines, nextflow-io/rnaseq-nf, an EPI2ME workflow and
-the ELIXIR-STEERS test workflows) at released versions for tests and
-benchmarks: a GA4GH I/O Schema per version, the values of its test profile,
-and the payloads to register it in TRS-Filer, with a check and a
+the ELIXIR-STEERS test workflows) at released versions or pinned commits for
+tests and benchmarks: a GA4GH I/O Schema per version, the values of its test
+profile, and the payloads to register it in TRS-Filer, with a check and a
 registration script.
 
 ## Requirements

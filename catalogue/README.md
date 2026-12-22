@@ -1,6 +1,7 @@
 # Workflow catalogue
 
-Real-world workflows, each at one released version, described so that clients
+Real-world workflows, each at one released version (the STEERS workflows
+at a pinned commit), described so that clients
 and services can use them as tests and benchmarks: a [GA4GH I/O
 Schema][io-schema] of their inputs and outputs, the input values of their test
 profile, and the payloads to register them in a [TRS-Filer][trs-filer]
@@ -56,7 +57,7 @@ catalogue/
 `test-values.json` holds the parameters that the workflow's test profile sets
 (`conf/test.config` of nf-core pipelines), with `outdir` set to a relative
 path. Run a workflow with them and the profile of your container engine,
-e.g. `-profile docker` (the values replace the test profile). Remarks:
+for example `-profile docker` (the values replace the test profile). Remarks:
 
 - **nf-core/rnaseq**: the test profile runs many tools whose images add up to
   about 16 GB; generic-issues#264 skipped some with `--skip_bbsplit true
@@ -87,15 +88,17 @@ It validates each I/O Schema against the profile, the test values against
 their schema (file references may use `drs`, `https` and `s3`), the payloads
 against TRS-Filer's `ToolRegister` and `ToolVersionRegister`, and that the
 ids, the checksums of the primary descriptor and the embedded I/O Schema
-agree. It doesn't fetch the descriptors: that their checksums match is
-checked when the files are added (see below).
+agree. It doesn't fetch the descriptors, so nothing here checks that their
+checksums match the files at the URLs: compute them from the checkout at the
+release commit when you add a version (`sha256sum main.nf`).
 
 ## Registration in TRS-Filer
 
 `scripts/register_trs.py` adds the tools and versions of a payload folder to a
 TRS-Filer instance. It is a dry run unless you pass `--apply`, skips tools and
 versions that exist (it never changes them), stops at the first unexpected
-answer, and appends every change to a log file (`--log`, default
+answer (redirects included: it never follows them, so the token goes to
+no other host), and appends every change to a log file (`--log`, default
 `trs-registration.log.jsonl`). Run it again to continue where it stopped.
 
 ```bash
@@ -136,7 +139,10 @@ to register only some tools.
 3. Write `test-values.json` from the test profile, and `tool.json` and
    `version.json` like those of the other entries (URLs at the commit,
    SHA-256 checksums, the schema embedded with its checksum).
-4. Run `python scripts/catalogue.py` until it passes.
+4. Run `uv run python scripts/catalogue.py` until it passes. The I/O Schema
+   is embedded in `version.json` a second time: after every schema change,
+   copy it there again with its new SHA-256 checksum (the check reports a
+   difference).
 
 [io-schema]: https://github.com/elixir-cloud-aai/ga4gh-io-schema
 [trs-filer]: https://github.com/elixir-cloud-aai/trs-filer

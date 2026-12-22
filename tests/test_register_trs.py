@@ -1,16 +1,16 @@
 """Tests for the registration of catalogue tools in TRS-Filer."""
 
+import http.server
 import io
 import json
 import shutil
-import urllib.error
-from email.message import Message
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-import register_trs
 from catalogue import CATALOGUE
 from register_trs import main, urllib_transport
 
@@ -154,26 +154,69 @@ def test_no_tools(tmp_path: Path) -> None:
     assert "no tools" in out
 
 
-class _Response(io.BytesIO):
-    status = 200
+class _Handler(http.server.BaseHTTPRequestHandler):
+    """Answers /ok with 200, /redirect with 302 to /ok, others with 404."""
 
+    seen: list[tuple[str, str, str | None]] = []
 
-def test_urllib_transport(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The transport returns status and text, also for HTTP errors."""
-    seen: list[Any] = []
-
-    def ok(request: Any, timeout: int) -> _Response:
-        seen.append((request.get_method(), request.full_url, request.data, timeout))
-        return _Response(b"fine")
-
-    monkeypatch.setattr("urllib.request.urlopen", ok)
-    assert urllib_transport("PUT", BASE, b"{}", {"A": "b"}) == (200, "fine")
-    assert seen == [("PUT", BASE, b"{}", register_trs.TIMEOUT)]
-
-    def error(request: Any, timeout: int) -> _Response:
-        raise urllib.error.HTTPError(
-            BASE, 404, "Not Found", Message(), io.BytesIO(b"gone")
+    def _answer(self) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        self.rfile.read(length)
+        _Handler.seen.append(
+            (self.command, self.path, self.headers.get("Authorization"))
         )
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "/ok")
+            self.end_headers()
+            return
+        code, text = (200, b"fine") if self.path == "/ok" else (404, b"gone")
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(text)))
+        self.end_headers()
+        self.wfile.write(text)
 
-    monkeypatch.setattr("urllib.request.urlopen", error)
-    assert urllib_transport("GET", BASE, None, {}) == (404, "gone")
+    do_GET = do_PUT = _answer
+
+    def log_message(self, *args: Any) -> None:
+        """Keep the test output clean."""
+
+
+@pytest.fixture
+def local_server() -> Iterator[str]:
+    """A local HTTP server, for the real transport."""
+    server = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    _Handler.seen = []
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+def test_urllib_transport(local_server: str) -> None:
+    """The transport returns status and text, also for HTTP errors."""
+    headers = {"Authorization": "Bearer secret"}
+    assert urllib_transport("PUT", f"{local_server}/ok", b"{}", headers) == (
+        200,
+        "fine",
+    )
+    assert urllib_transport("GET", f"{local_server}/x", None, {}) == (404, "gone")
+
+
+def test_redirects_are_not_followed(local_server: str) -> None:
+    """A redirect comes back as such, so the token isn't sent on."""
+    headers = {"Authorization": "Bearer secret"}
+    status, _ = urllib_transport("GET", f"{local_server}/redirect", None, headers)
+    assert status == 302
+    assert [s[1] for s in _Handler.seen] == ["/redirect"]
+
+
+def test_payloads_are_read_before_any_request(payloads: Path) -> None:
+    """A broken payload stops the run before the first request."""
+    (payloads / TOOL / "v2.4" / "version.json").write_text("{")
+    server = FakeServer({})
+    status, out = _run(payloads, server, "--apply")
+    assert status == 1
+    assert "can't read the payloads" in out
+    assert server.requests == []

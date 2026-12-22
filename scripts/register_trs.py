@@ -10,15 +10,17 @@ Reads ``<payloads>/<tool id>/tool.json`` and
 - ``GET /tools/{id}/versions/{version_id}``: ``200`` skips the version,
   ``404`` adds it with ``PUT /tools/{id}/versions/{version_id}``.
 
-Existing tools and versions are never changed. Any other status, and any
-answer but ``200`` to a ``PUT``, stops the script (exit status 2) before the
-next request. Without ``--apply``, it only reads and prints what it would
-add (dry run). With ``--apply``, it needs an access token of the instance's
-identity provider in the environment variable ``TRS_FILER_TOKEN``: TRS-Filer
-lets any authenticated user add tools, who then owns them; adding versions
-to an existing tool needs its owner or maintainer role. The token is sent
-only as a bearer token and never printed. Every change is appended to the
-log file as one JSON line. Running it again skips what is done.
+Existing tools and versions are never changed. Any other status (redirects
+included, which are never followed), and any answer but ``200`` to a
+``PUT``, stops the script (exit status 2) before the next request; all
+payloads are read before the first request. Without ``--apply``, it only
+reads and prints what it would add (dry run). With ``--apply``, it needs an
+access token of the instance's identity provider in the environment variable
+``TRS_FILER_TOKEN``: TRS-Filer lets any authenticated user add tools, who
+then owns them; adding versions to an existing tool needs its owner or
+maintainer role. The token is sent only as a bearer token and never printed.
+Every change is appended to the log file as one JSON line. Running it again
+skips what is done.
 
 Example (dry run)::
 
@@ -46,6 +48,58 @@ TIMEOUT = 60
 Transport = Callable[[str, str, bytes | None, dict[str, str]], tuple[int, str]]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Return redirects as HTTP errors instead of following them."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> None:
+        """Follow no redirect, so that the 3xx reaches the caller."""
+        return None
+
+
+@dataclass
+class ToolPayloads:
+    """The payloads of one tool folder.
+
+    Attributes:
+        tool_id: The tool id (the folder name).
+        tool: The payload of ``tool.json``.
+        versions: Version id and payload of each ``version.json``.
+    """
+
+    tool_id: str
+    tool: Any
+    versions: list[tuple[str, Any]]
+
+
+def load_tool(folder: Path) -> ToolPayloads:
+    """Read and parse all payloads of a tool folder.
+
+    Args:
+        folder: The tool folder: ``tool.json`` and one folder per version.
+
+    Returns:
+        The payloads.
+
+    Raises:
+        OSError: If a file is missing or can't be read.
+        ValueError: If a file isn't JSON.
+    """
+    versions = [
+        (version.name, json.loads((version / "version.json").read_text()))
+        for version in sorted(p for p in folder.iterdir() if p.is_dir())
+    ]
+    tool = json.loads((folder / "tool.json").read_text())
+    return ToolPayloads(folder.name, tool, versions)
+
+
 def urllib_transport(
     method: str, url: str, body: bytes | None, headers: dict[str, str]
 ) -> tuple[int, str]:
@@ -62,8 +116,10 @@ def urllib_transport(
         raised.
     """
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    # Redirects aren't followed: urllib would resend the token to the target
+    opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310
+        with opener.open(request, timeout=TIMEOUT) as response:
             return int(response.status), response.read().decode(errors="replace")
     except urllib.error.HTTPError as error:
         return int(error.code), error.read().decode(errors="replace")
@@ -132,23 +188,23 @@ class Registrar:
             raise UnexpectedResponseError(f"PUT {url}: {status} {text[:500]}")
         print(f"added {url}", file=self.out)
 
-    def register_tool(self, folder: Path) -> None:
+    def register_tool(self, payloads: ToolPayloads) -> None:
         """Add a tool and its versions, as far as they are missing.
 
         Args:
-            folder: The tool folder: ``tool.json`` and one folder per version.
+            payloads: The payloads of the tool.
         """
-        tool_url = f"{self.base_url}/tools/{quote(folder.name, safe='')}"
+        tool_url = f"{self.base_url}/tools/{quote(payloads.tool_id, safe='')}"
         if self._exists(tool_url):
             print(f"exists  {tool_url}", file=self.out)
         else:
-            self._put(tool_url, json.loads((folder / "tool.json").read_text()))
-        for version in sorted(p for p in folder.iterdir() if p.is_dir()):
-            url = f"{tool_url}/versions/{quote(version.name, safe='')}"
+            self._put(tool_url, payloads.tool)
+        for version_id, version in payloads.versions:
+            url = f"{tool_url}/versions/{quote(version_id, safe='')}"
             if self._exists(url):
                 print(f"exists  {url}", file=self.out)
             else:
-                self._put(url, json.loads((version / "version.json").read_text()))
+                self._put(url, version)
 
 
 def main(
@@ -207,6 +263,13 @@ def main(
     if not folders:
         print(f"no tools in {args.payloads}", file=out)
         return 1
+    # Read every payload before the first request, so a broken file stops
+    # nothing half-way
+    try:
+        tools = [load_tool(folder) for folder in folders]
+    except (OSError, ValueError) as error:
+        print(f"can't read the payloads: {error}", file=out)
+        return 1
     print(("APPLY" if args.apply else "DRY RUN") + f": {args.base_url}", file=out)
     log = args.log.open("a") if args.apply else None
     # The dry run sends no token: it only reads
@@ -219,8 +282,8 @@ def main(
         out,
     )
     try:
-        for folder in folders:
-            registrar.register_tool(folder)
+        for payloads in tools:
+            registrar.register_tool(payloads)
     except UnexpectedResponseError as error:
         print(f"stopped: {error}", file=out)
         return 2
