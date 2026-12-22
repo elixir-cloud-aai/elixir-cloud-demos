@@ -165,10 +165,10 @@ def check_version(
     except (TranslationError, jsonschema.ValidationError) as error:
         errors.append(f"{VALUES_FILE}: {error}")
     version = json.loads((folder / VERSION_FILE).read_text())
-    errors += [
-        f"{VERSION_FILE}: {e}"
-        for e in payload_errors(spec, "ToolVersionRegister", version)
-    ]
+    version_errors = payload_errors(spec, "ToolVersionRegister", version)
+    if version_errors:
+        # The checks below rely on its structure
+        return errors + [f"{VERSION_FILE}: {e}" for e in version_errors]
     files = [f for f in version.get("files", []) if isinstance(f, dict)]
     primary = [f for f in files if f["tool_file"]["file_type"] == "PRIMARY_DESCRIPTOR"]
     io_schemas = [f for f in files if f["tool_file"]["file_type"] == "IO_SCHEMA"]

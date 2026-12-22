@@ -23,8 +23,8 @@ VERSION_URL = f"{TOOL_URL}/versions/v2.4"
 class FakeServer:
     """Answers requests from a table and records them."""
 
-    def __init__(self, answers: dict[tuple[str, str], int]) -> None:
-        """Set the status per (method, url); unknown requests get 500."""
+    def __init__(self, answers: dict[tuple[str, str], int | tuple[int, str]]) -> None:
+        """Set the status (and text) per (method, url); others get 500."""
         self.answers = answers
         self.requests: list[tuple[str, str, Any, dict[str, str]]] = []
 
@@ -33,7 +33,10 @@ class FakeServer:
     ) -> tuple[int, str]:
         """Record the request and answer it."""
         self.requests.append((method, url, json.loads(body) if body else None, headers))
-        return self.answers.get((method, url), 500), "answer"
+        answer = self.answers.get((method, url), 500)
+        if isinstance(answer, int):
+            return answer, "answer"
+        return answer
 
 
 @pytest.fixture
@@ -92,11 +95,18 @@ def test_apply_adds_what_is_missing(payloads: Path, tmp_path: Path) -> None:
     assert "secret" not in out + log.read_text()
 
 
+TOOL_JSON = json.dumps(
+    json.loads((CATALOGUE / "nextflow" / TOOL / "tool.json").read_text())
+)
+
+
 def test_existing_tools_and_versions_are_skipped(
     payloads: Path, tmp_path: Path
 ) -> None:
     """Nothing that exists is changed."""
-    server = FakeServer({("GET", TOOL_URL): 200, ("GET", VERSION_URL): 200})
+    server = FakeServer(
+        {("GET", TOOL_URL): (200, TOOL_JSON), ("GET", VERSION_URL): (200, "{}")}
+    )
     log = tmp_path / "log.jsonl"
     status, out = _run(payloads, server, "--apply", "--tool", TOOL, "--log", str(log))
     assert status == 0
@@ -220,3 +230,41 @@ def test_payloads_are_read_before_any_request(payloads: Path) -> None:
     assert status == 1
     assert "can't read the payloads" in out
     assert server.requests == []
+
+
+def test_another_tool_with_the_id_stops(payloads: Path) -> None:
+    """Versions never go into a tool that isn't the catalogue's one."""
+    other = json.dumps({"organization": "someone", "toolclass": "x"})
+    server = FakeServer({("GET", TOOL_URL): (200, other)})
+    status, out = _run(payloads, server, "--apply")
+    assert status == 2
+    assert "differs in organization, name, toolclass.id" in out
+    assert len(server.requests) == 1
+
+
+def test_a_get_answer_that_is_no_json_stops(payloads: Path) -> None:
+    """A 200 without JSON is unexpected."""
+    server = FakeServer({("GET", TOOL_URL): (200, "<html>")})
+    status, out = _run(payloads, server)
+    assert status == 2
+    assert f"stopped: GET {TOOL_URL}: 200 <html>" in out
+
+
+def test_no_answer_to_a_put_is_logged_and_stops(payloads: Path, tmp_path: Path) -> None:
+    """A PUT without an answer may have been applied: logged with status 0."""
+    log = tmp_path / "log.jsonl"
+
+    def transport(
+        method: str, url: str, body: bytes | None, headers: dict[str, str]
+    ) -> tuple[int, str]:
+        if method == "GET":
+            return 404, ""
+        raise TimeoutError("timed out")
+
+    out = io.StringIO()
+    argv = ["--payloads", str(payloads), "--base-url", BASE, "--apply"]
+    argv += ["--log", str(log)]
+    environ = {"TRS_FILER_TOKEN": "t"}
+    assert main(argv, transport=transport, environ=environ, out=out) == 2
+    assert "no answer: timed out" in out.getvalue()
+    assert json.loads(log.read_text())["status"] == 0

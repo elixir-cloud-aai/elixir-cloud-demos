@@ -95,11 +95,17 @@ release commit when you add a version (`sha256sum main.nf`).
 ## Registration in TRS-Filer
 
 `scripts/register_trs.py` adds the tools and versions of a payload folder to a
-TRS-Filer instance. It is a dry run unless you pass `--apply`, skips tools and
-versions that exist (it never changes them), stops at the first unexpected
-answer (redirects included: it never follows them, so the token goes to
-no other host), and appends every change to a log file (`--log`, default
-`trs-registration.log.jsonl`). Run it again to continue where it stopped.
+TRS-Filer instance. It is a dry run unless you pass `--apply`. It skips tools
+and versions that exist and never changes them; it doesn't compare an
+existing version's content with the catalogue. It adds versions to an existing
+tool only if its organization, name and tool class are those of `tool.json`
+(else another tool has the id, and it stops). It stops at the first unexpected
+answer (redirects included: it never follows them, so the token goes to no
+other host) and appends every `PUT` to a log file (`--log`, default
+`trs-registration.log.jsonl`; status 0 means no answer, the change may have
+been made). Run it again to continue where it stopped. The dry run reads
+anonymously: on instances that need a login for reads, and for tools pending
+approval that only their owner sees, it differs from `--apply`.
 
 ```bash
 # Dry run: reads only, says what it would add

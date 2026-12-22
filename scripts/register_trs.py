@@ -5,22 +5,28 @@ Reads ``<payloads>/<tool id>/tool.json`` and
 ``<payloads>/<tool id>/<version id>/version.json`` (the layout of
 ``catalogue/nextflow/``) and adds what the instance lacks:
 
-- ``GET /tools/{id}``: ``200`` skips the tool, ``404`` adds it with
-  ``PUT /tools/{id}`` (``tool.json``, without versions);
+- ``GET /tools/{id}``: ``404`` adds the tool with ``PUT /tools/{id}``
+  (``tool.json``, without versions); ``200`` keeps it, if organization,
+  name and tool class are those of ``tool.json`` (else it stops: another
+  tool has this id);
 - ``GET /tools/{id}/versions/{version_id}``: ``200`` skips the version,
   ``404`` adds it with ``PUT /tools/{id}/versions/{version_id}``.
 
-Existing tools and versions are never changed. Any other status (redirects
-included, which are never followed), and any answer but ``200`` to a
-``PUT``, stops the script (exit status 2) before the next request; all
-payloads are read before the first request. Without ``--apply``, it only
-reads and prints what it would add (dry run). With ``--apply``, it needs an
-access token of the instance's identity provider in the environment variable
-``TRS_FILER_TOKEN``: TRS-Filer lets any authenticated user add tools, who
-then owns them; adding versions to an existing tool needs its owner or
-maintainer role. The token is sent only as a bearer token and never printed.
-Every change is appended to the log file as one JSON line. Running it again
-skips what is done.
+Existing tools and versions are never changed; the content of an existing
+version isn't compared with the catalogue. Any other status (redirects
+included, which are never followed), no answer at all, and any answer but
+``200`` to a ``PUT`` stop the script (exit status 2) before the next
+request; all payloads are read before the first request. Without
+``--apply``, it only reads, anonymously, and prints what it would add (dry
+run); where reads need a login, or for tools pending approval that only
+their owner sees, the dry run differs from ``--apply``. With ``--apply``, it
+needs an access token of the instance's identity provider in the environment
+variable ``TRS_FILER_TOKEN``: TRS-Filer lets any authenticated user add
+tools, who then owns them; adding versions to an existing tool needs its
+owner or maintainer role. The token is sent only as a bearer token and never
+printed. Every ``PUT`` is appended to the log file as one JSON line (status
+0: no answer, the change may have been made). Running it again skips what is
+done.
 
 Example (dry run)::
 
@@ -125,6 +131,17 @@ def urllib_transport(
         return int(error.code), error.read().decode(errors="replace")
 
 
+# Fields that must agree before versions are added to an existing tool
+IDENTITY_FIELDS = ("organization", "name", "toolclass.id")
+
+
+def _field(document: Any, dotted: str) -> Any:
+    """Return a (dotted) field of a JSON object, or ``None``."""
+    for key in dotted.split("."):
+        document = document.get(key) if isinstance(document, dict) else None
+    return document
+
+
 class UnexpectedResponseError(RuntimeError):
     """An answer that the registration doesn't expect."""
 
@@ -158,15 +175,21 @@ class Registrar:
             headers["Content-Type"] = "application/json"
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
-        return self.transport(method, url, body, headers)
+        try:
+            return self.transport(method, url, body, headers)
+        except OSError as error:  # urllib's URLError and timeouts included
+            return 0, f"no answer: {error}"
 
-    def _exists(self, url: str) -> bool:
-        """Return whether a resource exists (``200``) or not (``404``)."""
+    def _get(self, url: str) -> Any:
+        """Return the JSON of a resource, or ``None`` if it doesn't exist."""
         status, text = self._request("GET", url)
-        if status == 200:
-            return True
         if status == 404:
-            return False
+            return None
+        if status == 200:
+            try:
+                return json.loads(text)
+            except ValueError:
+                pass
         raise UnexpectedResponseError(f"GET {url}: {status} {text[:500]}")
 
     def _put(self, url: str, payload: Any) -> None:
@@ -175,6 +198,7 @@ class Registrar:
             print(f"would PUT {url}", file=self.out)
             return
         status, text = self._request("PUT", url, payload)
+        # Status 0: no answer; the change may have been made
         if self.log is not None:
             entry = {
                 "time": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -195,13 +219,25 @@ class Registrar:
             payloads: The payloads of the tool.
         """
         tool_url = f"{self.base_url}/tools/{quote(payloads.tool_id, safe='')}"
-        if self._exists(tool_url):
-            print(f"exists  {tool_url}", file=self.out)
-        else:
+        existing = self._get(tool_url)
+        if existing is None:
             self._put(tool_url, payloads.tool)
+        else:
+            # Versions go only into a tool that is the catalogue's one
+            differing = [
+                key
+                for key in IDENTITY_FIELDS
+                if _field(existing, key) != _field(payloads.tool, key)
+            ]
+            if differing:
+                raise UnexpectedResponseError(
+                    f"GET {tool_url}: another tool with this id "
+                    f"(differs in {', '.join(differing)})"
+                )
+            print(f"exists  {tool_url}", file=self.out)
         for version_id, version in payloads.versions:
             url = f"{tool_url}/versions/{quote(version_id, safe='')}"
-            if self._exists(url):
+            if self._get(url) is not None:
                 print(f"exists  {url}", file=self.out)
             else:
                 self._put(url, version)
