@@ -27,7 +27,7 @@ package = false
 [tool.uv.sources]
 # The GA4GH I/O Schema has no releases (it is a proposal); `catalogue.py`
 # validates against the profile of this commit, which the catalogue's README
-# names
+# names (update both together; Dependabot doesn't bump git pins)
 ga4gh-io-schema = { git = "https://github.com/elixir-cloud-aai/ga4gh-io-schema", rev = "f85b0422a02fcab92e117e2a37d94686d1b2eeb7" }
 
 [tool.pytest.ini_options]

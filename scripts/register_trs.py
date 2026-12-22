@@ -35,6 +35,7 @@ Example (dry run)::
 """
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -177,8 +178,9 @@ class Registrar:
             headers["Authorization"] = f"Bearer {self.token}"
         try:
             return self.transport(method, url, body, headers)
-        except OSError as error:  # urllib's URLError and timeouts included
-            return 0, f"no answer: {error}"
+        # urllib's URLError, timeouts, resets, and broken or cut answers
+        except (OSError, http.client.HTTPException) as error:
+            return 0, f"no answer: {error!r}"
 
     def _get(self, url: str) -> Any:
         """Return the JSON of a resource, or ``None`` if it doesn't exist."""
@@ -187,9 +189,12 @@ class Registrar:
             return None
         if status == 200:
             try:
-                return json.loads(text)
+                document = json.loads(text)
             except ValueError:
-                pass
+                document = None
+            # Anything but an object is unexpected, never "doesn't exist"
+            if isinstance(document, dict):
+                return document
         raise UnexpectedResponseError(f"GET {url}: {status} {text[:500]}")
 
     def _put(self, url: str, payload: Any) -> None:
@@ -306,8 +311,12 @@ def main(
     except (OSError, ValueError) as error:
         print(f"can't read the payloads: {error}", file=out)
         return 1
+    try:
+        log = args.log.open("a") if args.apply else None
+    except OSError as error:
+        print(f"can't open the log: {error}", file=out)
+        return 1
     print(("APPLY" if args.apply else "DRY RUN") + f": {args.base_url}", file=out)
-    log = args.log.open("a") if args.apply else None
     # The dry run sends no token: it only reads
     registrar = Registrar(
         args.base_url.rstrip("/"),

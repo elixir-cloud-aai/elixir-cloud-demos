@@ -153,18 +153,21 @@ def check_version(
         return [f"files are {names}, expected {expected}"]
     errors: list[str] = []
     schema_text = (folder / SCHEMA_FILE).read_text()
-    schema = json.loads(schema_text)
+    try:
+        schema = json.loads(schema_text)
+        values = json.loads((folder / VALUES_FILE).read_text())
+        version = json.loads((folder / VERSION_FILE).read_text())
+    except ValueError as error:
+        return [f"invalid JSON: {error}"]
     try:
         validate_schema(schema)
     except jsonschema.ValidationError as error:
         errors.append(f"{SCHEMA_FILE}: {error.message} (at {error.json_path})")
         return errors
-    values = json.loads((folder / VALUES_FILE).read_text())
     try:
         to_workflow_params(schema, values, allowed_schemes=ALLOWED_SCHEMES)
     except (TranslationError, jsonschema.ValidationError) as error:
         errors.append(f"{VALUES_FILE}: {error}")
-    version = json.loads((folder / VERSION_FILE).read_text())
     version_errors = payload_errors(spec, "ToolVersionRegister", version)
     if version_errors:
         # The checks below rely on its structure
@@ -235,11 +238,15 @@ def check_tool(
     if not tool_path.is_file():
         yield f"{prefix}: no {TOOL_FILE}"
     else:
-        tool = json.loads(tool_path.read_text())
-        for error in payload_errors(spec, "ToolRegister", tool):
-            yield f"{prefix}/{TOOL_FILE}: {error}"
-        if tool.get("versions") != []:
-            yield f"{prefix}/{TOOL_FILE}: versions must be empty (added one by one)"
+        try:
+            tool = json.loads(tool_path.read_text())
+        except ValueError as json_error:
+            yield f"{prefix}/{TOOL_FILE}: invalid JSON: {json_error}"
+        else:
+            for error in payload_errors(spec, "ToolRegister", tool):
+                yield f"{prefix}/{TOOL_FILE}: {error}"
+            if tool.get("versions") != []:
+                yield f"{prefix}/{TOOL_FILE}: versions must be empty (added one by one)"
     versions = sorted(path for path in folder.iterdir() if path.is_dir())
     if not versions:
         yield f"{prefix}: no versions"

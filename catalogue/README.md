@@ -64,8 +64,8 @@ for example `-profile docker` (the values replace the test profile). Remarks:
   --skip_qualimap true --skip_rseqc true --skip_dupradar true
   --skip_deseq2_qc true --skip_biotype_qc true`.
 - **nf-core/sarek**: the test profile sets an `s3://` path
-  (`sentieon_dnascope_model`, unused by the test's Strelka run), so Nextflow
-  needs its `nf-amazon` plugin to validate the parameters.
+  (`sentieon_dnascope_model`), so Nextflow needs its `nf-amazon` plugin to
+  validate the parameters.
 - **epi2me-labs/wf-alignment**: the values are relative paths into the
   workflow's demo data, which must be unpacked next to the run:
   `wf-alignment-demo.tar.gz` from
@@ -101,7 +101,7 @@ existing version's content with the catalogue. It adds versions to an existing
 tool only if its organization, name and tool class are those of `tool.json`
 (else another tool has the id, and it stops). It stops at the first unexpected
 answer (redirects included: it never follows them, so the token goes to no
-other host) and appends every `PUT` to a log file (`--log`, default
+other host; `--base-url` must be an https URL) and appends every `PUT` to a log file (`--log`, default
 `trs-registration.log.jsonl`; status 0 means no answer, the change may have
 been made). Run it again to continue where it stopped. The dry run reads
 anonymously: on instances that need a login for reads, and for tools pending
@@ -109,12 +109,12 @@ approval that only their owner sees, it differs from `--apply`.
 
 ```bash
 # Dry run: reads only, says what it would add
-python scripts/register_trs.py --payloads catalogue/nextflow \
+uv run python scripts/register_trs.py --payloads catalogue/nextflow \
   --base-url https://trs.example.org/ga4gh/trs/v2
 
 # Add what is missing (token in the environment, never on the command line)
 export TRS_FILER_TOKEN=...
-python scripts/register_trs.py --payloads catalogue/nextflow \
+uv run python scripts/register_trs.py --payloads catalogue/nextflow \
   --base-url https://trs.example.org/ga4gh/trs/v2 --apply
 ```
 

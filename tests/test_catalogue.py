@@ -227,3 +227,12 @@ def test_missing_tool_payload_and_versions(root: Path) -> None:
 def test_empty_catalogue(tmp_path: Path) -> None:
     """A catalogue without tools is an error."""
     assert _errors(tmp_path) == [f"{tmp_path}: no tools"]
+
+
+def test_invalid_json_is_reported(root: Path) -> None:
+    """Malformed files are listed as problems, not tracebacks."""
+    (_folder(root) / "test-values.json").write_text("{")
+    (root / "nextflow" / TOOL / "tool.json").write_text("{")
+    errors = " | ".join(_errors(root))
+    assert "tool.json: invalid JSON" in errors
+    assert f"{VERSION}: invalid JSON" in errors

@@ -1,5 +1,6 @@
 """Tests for the registration of catalogue tools in TRS-Filer."""
 
+import http.client
 import http.server
 import io
 import json
@@ -266,5 +267,46 @@ def test_no_answer_to_a_put_is_logged_and_stops(payloads: Path, tmp_path: Path) 
     argv += ["--log", str(log)]
     environ = {"TRS_FILER_TOKEN": "t"}
     assert main(argv, transport=transport, environ=environ, out=out) == 2
-    assert "no answer: timed out" in out.getvalue()
+    assert "no answer: TimeoutError('timed out')" in out.getvalue()
     assert json.loads(log.read_text())["status"] == 0
+
+
+def test_a_cut_answer_to_a_put_is_logged_and_stops(
+    payloads: Path, tmp_path: Path
+) -> None:
+    """Broken HTTP answers count as no answer, as network errors do."""
+    log = tmp_path / "log.jsonl"
+
+    def transport(
+        method: str, url: str, body: bytes | None, headers: dict[str, str]
+    ) -> tuple[int, str]:
+        if method == "GET":
+            return 404, ""
+        raise http.client.IncompleteRead(b"")
+
+    out = io.StringIO()
+    argv = ["--payloads", str(payloads), "--base-url", BASE, "--apply"]
+    argv += ["--log", str(log)]
+    environ = {"TRS_FILER_TOKEN": "t"}
+    assert main(argv, transport=transport, environ=environ, out=out) == 2
+    assert "IncompleteRead" in out.getvalue()
+    assert json.loads(log.read_text())["status"] == 0
+
+
+@pytest.mark.parametrize("text", ["null", "[]"])
+def test_a_get_answer_that_is_no_object_stops(payloads: Path, text: str) -> None:
+    """A 200 with JSON that isn't an object never counts as missing."""
+    server = FakeServer({("GET", TOOL_URL): (200, text)})
+    status, out = _run(payloads, server, "--apply")
+    assert status == 2
+    assert all(r[0] == "GET" for r in server.requests)
+
+
+def test_log_that_cant_be_opened(payloads: Path, tmp_path: Path) -> None:
+    """An unusable log path is a usage error, before any request."""
+    server = FakeServer({})
+    log = tmp_path / "missing" / "log.jsonl"
+    status, out = _run(payloads, server, "--apply", "--log", str(log))
+    assert status == 1
+    assert "can't open the log" in out
+    assert server.requests == []
