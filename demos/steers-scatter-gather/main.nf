@@ -13,7 +13,7 @@ params.outdir = 'results'
 // "<site>.<name>" names a shard without ambiguity
 def checkLabel(value, pattern, what) {
     if( !(value ==~ pattern) ) {
-        error("Invalid ${what} '${value}' in ${params.shards}")
+        error("Invalid ${what} '${value}' in the shard sheet")
     }
     return value
 }
@@ -22,7 +22,7 @@ def shardOf(row) {
     def site = checkLabel(row.site?.trim() ?: '', /[A-Za-z0-9][A-Za-z0-9_-]{0,62}/, 'site')
     def url = row.url?.trim() ?: ''
     if( !url ) {
-        error("Row without url in ${params.shards}")
+        error('Row without url in the shard sheet')
     }
     def shard = file(url)
     def name = checkLabel(shard.name, /[A-Za-z0-9][A-Za-z0-9._-]{0,127}/, 'shard name')
@@ -96,13 +96,13 @@ workflow {
         .map { names -> names.countBy { name -> name }.findAll { name, n -> n > 1 }.keySet() }
         .map { names ->
             if( names ) {
-                error("File name(s) ${names.join(', ')} more than once in ${params.shards}")
+                error("File name(s) ${names.join(', ')} more than once in the shard sheet")
             }
             return names
         }
     def summaries = SUMMARISE(shards, tool)
         .collect()
-        .ifEmpty { error("No shards in ${params.shards}") }
+        .ifEmpty { error('No shards in the shard sheet') }
     def gathered = GATHER(summaries, shards.count(), tool)
     REPORT(gathered, tool)
 }
