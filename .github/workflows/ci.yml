@@ -105,12 +105,54 @@ jobs:
       - name: Check the workflow catalogue
         run: python scripts/catalogue.py
 
+  workflow:
+    name: Workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Nextflow release of the scatter/gather demo's tests: the newest one
+      # that GA4GH WES services such as Conquest run (25.10); the checksum is
+      # the digest GitHub publishes for the release asset
+      NF_VERSION: "25.10.4"
+      NF_DIST_SHA256: "60db869a7618783e3ee60183a2b0c6c50ffc67221eabec60800b904991786aaa"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.6"
+      - name: Install dependencies
+        run: |
+          uv sync --locked --python "$(which python)"
+          echo "${PWD}/.venv/bin" >> "$GITHUB_PATH"
+      # The self-contained launcher, checked against its pinned checksum; it
+      # runs on the runner's default Java (17 or later)
+      - name: Install Nextflow
+        run: |
+          mkdir -p "${RUNNER_TEMP}/nextflow"
+          curl -fsSL -o "${RUNNER_TEMP}/nextflow/nextflow" \
+            "https://github.com/nextflow-io/nextflow/releases/download/v${NF_VERSION}/nextflow-${NF_VERSION}-dist"
+          echo "${NF_DIST_SHA256}  ${RUNNER_TEMP}/nextflow/nextflow" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/nextflow/nextflow"
+          echo "NEXTFLOW=${RUNNER_TEMP}/nextflow/nextflow" >> "$GITHUB_ENV"
+      # Runs the workflow on local shards, with tasks on the runner (no
+      # network, no container engine); the tests skip only without NEXTFLOW
+      - name: Run the scatter/gather workflow
+        run: pytest --no-cov -rs tests/test_steers_scatter_gather_nf.py
+
   passed:
     name: CI passed
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, catalogue]
+    needs: [lint, test, catalogue, workflow]
     permissions: {}
     steps:
       - name: Check results of all jobs
