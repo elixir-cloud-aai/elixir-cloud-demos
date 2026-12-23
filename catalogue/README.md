@@ -69,7 +69,7 @@ for example `-profile docker` (the values replace the test profile). Remarks:
   same public object as an `https://` URL instead: where Nextflow's S3
   client points at another object store (for example a WES's own, as with
   Conquest), the `s3://` path fails with `NoSuchBucket`
-  (elixir-cloud-aai/generic-issues#264).
+  ([generic-issues#264](https://github.com/elixir-cloud-aai/generic-issues/issues/264)).
 - **epi2me-labs/wf-alignment**: the values are relative paths into the
   workflow's demo data, which must be unpacked next to the run:
   `wf-alignment-demo.tar.gz` from
