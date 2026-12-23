@@ -72,6 +72,19 @@ def test_summarise_handles_crlf_and_no_final_newline(tmp_path: Path) -> None:
     assert (summary["sequences"], summary["bases"], summary["gc"]) == (1, 4, 2)
 
 
+@pytest.mark.parametrize("chunk", [1, 2, 3, 5, 1 << 20])
+def test_summarise_counts_the_same_in_any_chunk_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chunk: int
+) -> None:
+    """Lines and headers that span chunks are counted once."""
+    text = ">s1 GGGG\nAC GT\r\nGGcc\n\n>s2\nAT"
+    path = _fasta(tmp_path, "x.fa", text)
+    monkeypatch.setattr(sg, "CHUNK", chunk)
+    summary = sg.summarise_fasta(path, site="FI", name="x.fa")
+    assert (summary["sequences"], summary["bases"], summary["gc"]) == (2, 10, 6)
+    assert summary["bytes"] == len(text)
+
+
 def test_summarise_accepts_matching_checksum(tmp_path: Path) -> None:
     """A matching expected checksum passes."""
     text = ">s\nACGT\n"
@@ -213,12 +226,12 @@ def test_read_sheet_parses_rows(tmp_path: Path) -> None:
         tmp_path,
         "site,url,sha256\n"
         f"FI,https://a.example.org/s/fi-1.fa,{SHA_A}\n"
-        "CZ,https://b.example.org/s/cz-1.fa?x=1,\n",
+        "CZ,https://b.example.org/s/cz-1.fa,\n",
     )
     shards = sg.read_sheet(path)
     assert shards == [
         sg.Shard("FI", "https://a.example.org/s/fi-1.fa", "fi-1.fa", SHA_A),
-        sg.Shard("CZ", "https://b.example.org/s/cz-1.fa?x=1", "cz-1.fa", None),
+        sg.Shard("CZ", "https://b.example.org/s/cz-1.fa", "cz-1.fa", None),
     ]
 
 
@@ -235,6 +248,9 @@ def test_read_sheet_parses_rows(tmp_path: Path) -> None:
             "twice",
         ),
         ("site,url\n", "no shard"),
+        ("site,url\nFI,https://u:p@a.example.org/x.fa\n", "credentials"),
+        ("site,url\nFI,https://a.example.org/x.fa?X-Amz-Signature=1\n", "credentials"),
+        ("site,url\nFI,https://a.example.org/x.fa#frag\n", "credentials"),
         ("", "columns"),
     ],
 )
@@ -325,12 +341,23 @@ def test_main_tasks_writes_one_file_per_shard(
     args = ["tasks", str(sheet), "--out-dir", str(out), "--pipeline", "locality"]
     assert sg.main(args) == 0
     files = sorted(p.name for p in out.iterdir())
-    assert files == ["CZ-c.fa.json", "FI-fi-1.fa.json"]
-    task = json.loads((out / "FI-fi-1.fa.json").read_text())
+    assert files == ["CZ.c.fa.json", "FI.fi-1.fa.json"]
+    task = json.loads((out / "FI.fi-1.fa.json").read_text())
     assert task["inputs"][1]["content"] == SCRIPT.read_text()
     assert task["executors"][0]["image"] == sg.DEFAULT_IMAGE
     assert task["tags"] == {"gateway.pipeline": "locality"}
-    assert str(out / "FI-fi-1.fa.json") in capsys.readouterr().out
+    assert str(out / "FI.fi-1.fa.json") in capsys.readouterr().out
+
+
+def test_main_tasks_file_names_are_unambiguous(tmp_path: Path) -> None:
+    """Labels with dashes can't make two shards share a task file."""
+    sheet = _sheet(
+        tmp_path,
+        "site,url\na,https://h.example.org/x/b-c.fa\na-b,https://h.example.org/y/c.fa\n",
+    )
+    out = tmp_path / "tasks"
+    assert sg.main(["tasks", str(sheet), "--out-dir", str(out)]) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["a-b.c.fa.json", "a.b-c.fa.json"]
 
 
 def test_main_reports_errors(
@@ -367,6 +394,20 @@ def test_workflow_and_tasks_use_the_same_image() -> None:
     assert match is not None
     assert match.group(1) == sg.DEFAULT_IMAGE
     assert re.fullmatch(r"\S+@sha256:[0-9a-f]{64}", sg.DEFAULT_IMAGE)
+
+
+def test_workflow_checks_labels_like_the_script() -> None:
+    """``main.nf`` uses the same label patterns as ``scatter_gather.py``."""
+    code = (FOLDER / "main.nf").read_text()
+    found = dict(
+        (what, pattern)
+        for pattern, what in re.findall(r"/(\S+)/, '([A-Za-z0-9 -]+)'\)", code)
+    )
+    assert found == {
+        "site": sg._SITE.pattern,
+        "shard name": sg._NAME.pattern,
+        "SHA-256 checksum": f"({sg._SHA256.pattern})?",
+    }
 
 
 def test_example_sheet_is_valid_and_generic() -> None:

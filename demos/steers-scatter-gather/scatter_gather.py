@@ -40,8 +40,10 @@ TASK_DIR = "/data"
 TAG_PIPELINE = "gateway.pipeline"
 COUNTS = ("bytes", "sequences", "bases", "gc")
 CHUNK = 1 << 20
+_WHITESPACE = b" \t\r\v\f"
 
-# Labels end up in file names, task names and command lines: keep them plain
+# Labels end up in file names, task names and command lines: keep them plain.
+# Sites have no dots, so "<site>.<name>" names a shard without ambiguity
 _SITE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -125,20 +127,30 @@ def summarise_fasta(
     expected = _check_sha256(expected_sha256) if expected_sha256 else None
     digest = hashlib.sha256()
     size = sequences = bases = gc = 0
+    # Read in chunks, so that a long unwrapped sequence line needs no more
+    # memory than a chunk; a line may span chunks
+    line_start, in_header = True, False
     with path.open("rb") as handle:
-        for line in handle:
-            digest.update(line)
-            size += len(line)
-            if line.startswith(b">"):
-                sequences += 1
-                continue
-            seq = line.strip()
-            if not seq:
-                continue
-            if not sequences:
-                raise ValueError(f"{name}: sequence data before the first header")
-            bases += len(seq)
-            gc += sum(seq.count(base) for base in b"GCgc")
+        while chunk := handle.read(CHUNK):
+            digest.update(chunk)
+            size += len(chunk)
+            parts = chunk.split(b"\n")
+            for idx, part in enumerate(parts):
+                if line_start and part.startswith(b">"):
+                    sequences += 1
+                    in_header = True
+                if not in_header:
+                    seq = part.translate(None, _WHITESPACE)
+                    if seq and not sequences:
+                        raise ValueError(
+                            f"{name}: sequence data before the first header"
+                        )
+                    bases += len(seq)
+                    gc += sum(seq.count(base) for base in b"GCgc")
+                if idx < len(parts) - 1:
+                    line_start, in_header = True, False
+                else:
+                    line_start = line_start and not part
     if not sequences:
         raise ValueError(f"{name}: no sequence header, not a FASTA file")
     if not bases:
@@ -331,6 +343,11 @@ def read_sheet(path: Path) -> list[Shard]:
             parsed = urllib.parse.urlsplit(url)
             if parsed.scheme != "https" or not parsed.hostname:
                 raise ValueError(f"{path}, line {number}: the URL must be https")
+            if "@" in parsed.netloc or parsed.query or parsed.fragment:
+                raise ValueError(
+                    f"{path}, line {number}: no user, query or fragment in the URL"
+                    " (TES services must not get credentials)"
+                )
             name = PurePosixPath(urllib.parse.unquote(parsed.path)).name
             if not name:
                 raise ValueError(f"{path}, line {number}: the URL has no file name")
@@ -465,7 +482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.out_dir.mkdir(parents=True, exist_ok=True)
             for shard in read_sheet(args.sheet):
                 task = make_task(shard, script, args.image, args.pipeline)
-                path = args.out_dir / f"{shard.site}-{shard.name}.json"
+                path = args.out_dir / f"{shard.site}.{shard.name}.json"
                 path.write_text(json.dumps(task, indent=2) + "\n")
                 print(path)
     except (OSError, ValueError) as exc:
