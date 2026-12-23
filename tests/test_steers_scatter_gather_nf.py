@@ -106,10 +106,23 @@ def test_workflow_fails_on_wrong_checksum(tmp_path: Path) -> None:
     assert not (tmp_path / "results" / "report.md").exists()
 
 
-def test_workflow_rejects_unsafe_site(tmp_path: Path) -> None:
-    """A site label with shell characters stops the run before any task."""
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ("site;rm,{0}\n", "Invalid site"),
+        ("site-a,{0},abc\n", "Invalid SHA-256 checksum"),
+        ("site-a,\n", "Row without url"),
+        ("", "No shards"),
+        ("site-a,{0}\nsite-b,{0}\n", "more than once"),
+    ],
+)
+def test_workflow_rejects_invalid_sheets(
+    tmp_path: Path, rows: str, message: str
+) -> None:
+    """Invalid labels, missing URLs, no rows and repeated names stop the run."""
     sheet, files = _shards(tmp_path)
-    sheet.write_text(f"site,url\nsite;rm,{files[0]}\n")
+    sheet.write_text("site,url,sha256\n" + rows.format(files[0]))
     result = _run(tmp_path, sheet, "v1")
     assert result.returncode != 0
-    assert "Invalid site" in result.stdout + result.stderr
+    assert message in result.stdout + result.stderr
+    assert not (tmp_path / "results" / "report.md").exists()

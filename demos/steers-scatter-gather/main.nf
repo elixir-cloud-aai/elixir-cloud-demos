@@ -9,7 +9,8 @@ params.shards = null
 params.outdir = 'results'
 
 // Labels end up in file names and command lines: keep them plain (the same
-// patterns as in `scatter_gather.py`)
+// patterns as in `scatter_gather.py`; tests check it). Sites have no dots, so
+// "<site>.<name>" names a shard without ambiguity
 def checkLabel(value, pattern, what) {
     if( !(value ==~ pattern) ) {
         error("Invalid ${what} '${value}' in ${params.shards}")
@@ -37,12 +38,12 @@ process SUMMARISE {
     path tool
 
     output:
-    path "${site}-${name}.summary.json"
+    path "${site}.${name}.summary.json"
 
     script:
     def check = sha256 ? "--expected-sha256 ${sha256}" : ''
     """
-    python3 ${tool} summarise ${shard} --site ${site} --name ${name} ${check} > ${site}-${name}.summary.json
+    python3 ${tool} summarise ${shard} --site ${site} --name ${name} ${check} > ${site}.${name}.summary.json
     """
 }
 
@@ -87,7 +88,21 @@ workflow {
     def shards = channel.fromPath(params.shards, checkIfExists: true)
         .splitCsv(header: true)
         .map { row -> shardOf(row) }
+    // The same file name twice would make two shards one; no rows would end
+    // the run without a result, so both are errors
+    def duplicates = shards
+        .map { row -> row[1] }
+        .toList()
+        .map { names -> names.countBy { name -> name }.findAll { name, n -> n > 1 }.keySet() }
+        .map { names ->
+            if( names ) {
+                error("File name(s) ${names.join(', ')} more than once in ${params.shards}")
+            }
+            return names
+        }
     def summaries = SUMMARISE(shards, tool)
-    def gathered = GATHER(summaries.collect(), shards.count(), tool)
+        .collect()
+        .ifEmpty { error("No shards in ${params.shards}") }
+    def gathered = GATHER(summaries, shards.count(), tool)
     REPORT(gathered, tool)
 }
