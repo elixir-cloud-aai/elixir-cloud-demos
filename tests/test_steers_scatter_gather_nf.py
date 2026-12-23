@@ -64,10 +64,14 @@ def _run(tmp_path: Path, sheet: Path, parser: str) -> subprocess.CompletedProces
     """
     env = {**os.environ, "NXF_OFFLINE": "true", "NXF_SYNTAX_PARSER": parser}
     env.setdefault("NXF_HOME", str(tmp_path / "nxf-home"))
-    return subprocess.run(  # noqa: S603 - fixed command
-        [str(NEXTFLOW), "-log", str(tmp_path / "nextflow.log"), "run", str(MAIN)]
-        + ["--shards", str(sheet), "--outdir", str(tmp_path / "results")]
-        + ["-work-dir", str(tmp_path / "work")],
+    command = [str(NEXTFLOW), "-log", str(tmp_path / "nextflow.log"), "run"]
+    command += [str(MAIN), "--shards", str(sheet)]
+    command += ["--outdir", str(tmp_path / "results")]
+    command += ["-work-dir", str(tmp_path / "work")]
+    # NEXTFLOW comes from whoever runs the tests (their own Nextflow), and
+    # the arguments are a list, without a shell: not an injection
+    return subprocess.run(  # noqa: S603
+        command,  # nosemgrep
         cwd=tmp_path,
         env=env,
         capture_output=True,
