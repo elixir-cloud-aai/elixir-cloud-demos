@@ -23,7 +23,7 @@ data-locality routing.
 All three steps are subcommands of [`scatter_gather.py`](scatter_gather.py),
 which needs only Python 3. The Nextflow workflow [`main.nf`](main.nf) runs
 them. For a TES service or gateway without a workflow engine, the same script
-writes the scatter step as plain TES tasks (see
+writes the scatter step as plain TES jobs (see
 [Run as TES jobs](#run-as-tes-jobs)).
 
 With 3 shards at each of 3 sites, a run has 11 jobs: 9 scatter jobs, the
@@ -36,7 +36,7 @@ A CSV file with one row per shard:
 | Column | Meaning |
 | --- | --- |
 | `site` | Label of the site that holds the shard: letters, digits, `-` and `_`. |
-| `url` | URL of the shard. The file name (last part of the path) must be unique in the sheet. For TES jobs, the URL must be https and readable without credentials. |
+| `url` | URL of the shard. The file name (last part of the path) must be unique in the sheet. For TES jobs, the URL must be https and readable without credentials: URLs with a user, a query or a fragment (for example presigned URLs) are refused, so that no credential reaches the TES services. |
 | `sha256` | Optional. Expected SHA-256 checksum of the shard. |
 
 [`shards.example.csv`](shards.example.csv) shows the form, with placeholder
@@ -74,7 +74,8 @@ Nextflow's `-work-dir` decides where the jobs' intermediate files go.
 
 A GA4GH WES service that runs Nextflow workflows (for example Conquest) can
 run the workflow from this repository. Configure the GA4GH SDK command line
-for the service, in `~/.ga4gh-cli/config.json`:
+for the service: add a `WES` section to `~/.ga4gh-cli/config.json`,
+keeping any other sections, for example:
 
 ```json
 {"WES": {"base_path": "https://wes.example.org/ga4gh/wes/v1", "oauth_access_token_env": "WES_TOKEN"}}
@@ -86,7 +87,7 @@ submit the run, at a full commit SHA of this repository:
 ```sh
 export WES_TOKEN=<access token for the WES service>
 ga4gh-cli wes run https://github.com/elixir-cloud-aai/elixir-cloud-demos \
-  --type NFL --type_version DSL2 --engine nextflow \
+  --type NFL --type_version DSL2 --engine nextflow --engine_version 25.10.4 \
   --engine_parameter revision=<commit> \
   --engine_parameter main_script=demos/steers-scatter-gather/main.nf \
   --params '{"shards": "https://data.example.org/shards.csv"}' \
@@ -95,6 +96,8 @@ ga4gh-cli wes status <run ID>
 ga4gh-cli wes get <run ID>
 ```
 
+The service must offer Nextflow 25.10 or later (`--engine_version`; a
+service's default may be older, and the workflow refuses to start on it).
 `--tag gateway.pipeline=<preset>` asks the TES gateway behind the WES
 service for a routing preset, for example one that routes by data locality.
 It works only if the WES service passes this run tag on to its TES jobs
@@ -124,7 +127,7 @@ prints its summary; it has no outputs, so the TES service needs no storage to
 write to, and the summaries come back in the job logs. Gather and report run
 on your computer.
 
-Write the jobs, one JSON file per shard:
+Write the jobs, one JSON file per shard (`tasks/<site>.<file name>.json`):
 
 ```sh
 python3 demos/steers-scatter-gather/scatter_gather.py tasks shards.csv \
@@ -135,7 +138,8 @@ python3 demos/steers-scatter-gather/scatter_gather.py tasks shards.csv \
 gateway, for example one that routes by data locality. Leave it out for the
 gateway's default routing. `--image` changes the container image.
 
-Configure the command line for the gateway, in `~/.ga4gh-cli/config.json`:
+Configure the command line for the gateway: add a `TES` section to
+`~/.ga4gh-cli/config.json`, keeping any other sections, for example:
 
 ```json
 {"TES": {"base_path": "https://tes-gateway.example.org/ga4gh/tes/v1", "oauth_access_token_env": "TES_TOKEN"}}
@@ -152,7 +156,7 @@ done
 for id_file in tasks/*.id; do
   id=$(cat "$id_file")
   while state=$(ga4gh-cli tes status "$id"); do
-    case "$state" in COMPLETE|*ERROR|CANCELED) break ;; esac
+    case "$state" in COMPLETE|*ERROR|CANCELED|PREEMPTED) break ;; esac
     sleep 10
   done
   ga4gh-cli tes log "$id" stdout:0:0 > "summaries/$(basename "${id_file%.id}").json"
@@ -181,4 +185,5 @@ The TES services need to:
 - The workflow with the `docker` profile and the pinned image, on local
   shards.
 - **Not run yet:** shards over https, a WES service, TES jobs through a
-  gateway, and the routing presets.
+  gateway, and the routing presets. The `ga4gh-cli` commands above were
+  checked against the command line's help and source only.
