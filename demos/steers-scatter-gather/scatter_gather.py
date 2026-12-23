@@ -226,20 +226,27 @@ def _add(totals: dict[str, int], summary: Summary) -> None:
         totals[key] += summary[key]
 
 
-def gather(summaries: Iterable[Summary], expect: int | None = None) -> dict[str, Any]:
+def gather(
+    summaries: Iterable[Summary],
+    expect: int | None = None,
+    shards_expected: Iterable[Shard] | None = None,
+) -> dict[str, Any]:
     """Combine shard summaries per site and in total.
 
     Args:
         summaries: Summaries of step 1.
         expect: Number of shards there must be, if given.
+        shards_expected: Shards of the sheet, if given: the summaries must be
+            of exactly these shards.
 
     Returns:
         ``shards`` (sorted by site and name), ``sites`` (totals per site) and
         ``total``.
 
     Raises:
-        ValueError: If there is no shard, a shard comes twice, or the number
-            of shards differs from ``expect``.
+        ValueError: If there is no shard, a file name comes twice, the number
+            of shards differs from ``expect``, or the shards differ from
+            ``shards_expected``.
     """
     shards = sorted(summaries, key=lambda s: (s["site"], s["name"]))
     if not shards:
@@ -248,15 +255,49 @@ def gather(summaries: Iterable[Summary], expect: int | None = None) -> dict[str,
         raise ValueError(f"expected {expect} shard summaries, got {len(shards)}")
     sites: dict[str, dict[str, int]] = {}
     total = _zero()
-    seen = set()
+    names = set()
     for summary in shards:
-        key = (summary["site"], summary["name"])
-        if key in seen:
-            raise ValueError(f"shard {key[1]} of site {key[0]} comes twice")
-        seen.add(key)
+        if summary["name"] in names:
+            raise ValueError(f"shard {summary['name']} comes twice")
+        names.add(summary["name"])
         _add(sites.setdefault(summary["site"], _zero()), summary)
         _add(total, summary)
+    if shards_expected is not None:
+        want = {(s.site, s.name) for s in shards_expected}
+        have = {(s["site"], s["name"]) for s in shards}
+        if want != have:
+            missing = ", ".join(f"{s}.{n}" for s, n in sorted(want - have)) or "-"
+            extra = ", ".join(f"{s}.{n}" for s, n in sorted(have - want)) or "-"
+            raise ValueError(
+                f"summaries don't match the sheet: missing {missing}; "
+                f"not in the sheet {extra}"
+            )
     return {"shards": shards, "sites": sites, "total": total}
+
+
+def load_gathered(text: str) -> dict[str, Any]:
+    """Read the result of step 2 for the report.
+
+    Every shard summary is checked again and the totals are computed anew,
+    so a hand-made or damaged file can't put other content into the report.
+
+    Args:
+        text: ``gathered.json`` as step 2 writes it.
+
+    Returns:
+        The gathered result.
+
+    Raises:
+        ValueError: If the text isn't such a result.
+    """
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"gathered result is not JSON: {exc}") from None
+    shards = data.get("shards") if isinstance(data, dict) else None
+    if not isinstance(shards, list):
+        raise ValueError("gathered result has no list of shards")
+    return gather(load_summary(json.dumps(shard)) for shard in shards)
 
 
 # --- step 3 -----------------------------------------------------------------
@@ -386,7 +427,7 @@ def make_task(shard: Shard, script: str, image: str, pipeline: str) -> dict[str,
         The task, as the TES API expects it.
     """
     script_path = f"{TASK_DIR}/scatter_gather.py"
-    shard_path = f"{TASK_DIR}/{shard.name}"
+    shard_path = f"{TASK_DIR}/shards/{shard.name}"
     command = ["python3", script_path, "summarise", shard_path]
     command += ["--site", shard.site, "--name", shard.name]
     if shard.sha256:
@@ -440,6 +481,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("gather", help="step 2: combine shard summaries (JSON)")
     p.add_argument("summaries", type=Path, nargs="+")
     p.add_argument("--expect", type=int, help="number of shards there must be")
+    p.add_argument("--sheet", type=Path, help="shard sheet the summaries must match")
     p.add_argument("-o", "--output", type=Path)
 
     p = sub.add_parser("report", help="step 3: write the report (Markdown)")
@@ -472,14 +514,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(summary, sort_keys=True))
         elif args.command == "gather":
             summaries = [load_summary(p.read_text()) for p in args.summaries]
-            gathered = gather(summaries, expect=args.expect)
+            sheet = read_sheet(args.sheet) if args.sheet else None
+            gathered = gather(summaries, args.expect, sheet)
             _write(json.dumps(gathered, indent=2, sort_keys=True) + "\n", args.output)
         elif args.command == "report":
-            gathered = json.loads(args.gathered.read_text())
+            gathered = load_gathered(args.gathered.read_text())
             _write(render_report(gathered), args.output)
         else:
             script = Path(__file__).read_text()
             args.out_dir.mkdir(parents=True, exist_ok=True)
+            if any(args.out_dir.glob("*.json")):
+                raise ValueError(
+                    f"{args.out_dir} holds task files already: use a new folder"
+                )
             for shard in read_sheet(args.sheet):
                 task = make_task(shard, script, args.image, args.pipeline)
                 path = args.out_dir / f"{shard.site}.{shard.name}.json"

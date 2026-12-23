@@ -186,9 +186,11 @@ def test_gather_totals_per_site_and_overall() -> None:
 
 
 def test_gather_rejects_duplicates_and_empty_input() -> None:
-    """The same shard twice, or no shard at all, is an error."""
+    """The same file name twice (at any site), or no shard, is an error."""
     with pytest.raises(ValueError, match="twice"):
         sg.gather([_summary("FI", "a.fa"), _summary("FI", "a.fa")])
+    with pytest.raises(ValueError, match="twice"):
+        sg.gather([_summary("FI", "a.fa"), _summary("CZ", "a.fa")])
     with pytest.raises(ValueError, match="no shard"):
         sg.gather([])
 
@@ -198,6 +200,43 @@ def test_gather_checks_expected_count() -> None:
     with pytest.raises(ValueError, match="expected 2"):
         sg.gather([_summary("FI", "a.fa")], expect=2)
     assert sg.gather([_summary("FI", "a.fa")], expect=1)["total"]["shards"] == 1
+
+
+def test_gather_checks_the_sheet() -> None:
+    """A summary of another shard can't stand in for a missing one."""
+    sheet = [
+        sg.Shard("FI", "https://a.example.org/a.fa", "a.fa", None),
+        sg.Shard("CZ", "https://b.example.org/b.fa", "b.fa", None),
+    ]
+    summaries = [_summary("FI", "a.fa"), _summary("CZ", "old.fa")]
+    with pytest.raises(
+        ValueError, match=r"missing CZ\.b\.fa; not in the sheet CZ\.old"
+    ):
+        sg.gather(summaries, expect=2, shards_expected=sheet)
+    ok = [_summary("FI", "a.fa"), _summary("CZ", "b.fa")]
+    assert sg.gather(ok, shards_expected=sheet)["total"]["shards"] == 2
+
+
+def test_load_gathered_recomputes_and_validates() -> None:
+    """The report reads only checked summaries and fresh totals."""
+    gathered = sg.gather([_summary("FI", "a.fa")])
+    gathered["total"]["bytes"] = 999
+    assert sg.load_gathered(json.dumps(gathered))["total"]["bytes"] == 10
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "nope",
+        "[]",
+        json.dumps({"shards": "x"}),
+        json.dumps({"shards": [_summary("<b>", "a.fa")]}),
+    ],
+)
+def test_load_gathered_rejects_malformed(text: str) -> None:
+    """Anything but a gathered result is an error, not a traceback."""
+    with pytest.raises(ValueError):
+        sg.load_gathered(text)
 
 
 # --- step 3: report ---------------------------------------------------------
@@ -269,7 +308,7 @@ def test_make_task_reads_shard_over_https_without_outputs() -> None:
     assert task["name"] == "steers-scatter-gather-FI-fi-1.fa"
     assert task["inputs"][0] == {
         "url": "https://a.example.org/fi-1.fa",
-        "path": "/data/fi-1.fa",
+        "path": "/data/shards/fi-1.fa",
         "type": "FILE",
     }
     assert task["inputs"][1]["content"] == "print()"
@@ -347,6 +386,28 @@ def test_main_tasks_writes_one_file_per_shard(
     assert task["executors"][0]["image"] == sg.DEFAULT_IMAGE
     assert task["tags"] == {"gateway.pipeline": "locality"}
     assert str(out / "FI.fi-1.fa.json") in capsys.readouterr().out
+
+
+def test_main_tasks_refuses_a_used_folder(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Old task files can't be sent again with a new sheet."""
+    sheet = _sheet(tmp_path, "site,url\nFI,https://a.example.org/x.fa\n")
+    out = tmp_path / "tasks"
+    assert sg.main(["tasks", str(sheet), "--out-dir", str(out)]) == 0
+    assert sg.main(["tasks", str(sheet), "--out-dir", str(out)]) == 1
+    assert "use a new folder" in capsys.readouterr().err
+
+
+def test_main_gather_checks_the_sheet(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``gather --sheet`` refuses summaries of other shards."""
+    sheet = _sheet(tmp_path, "site,url\nFI,https://a.example.org/x.fa\n")
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps(_summary("FI", "a.fa")))
+    assert sg.main(["gather", str(path), "--sheet", str(sheet)]) == 1
+    assert "missing FI.x.fa" in capsys.readouterr().err
 
 
 def test_main_tasks_file_names_are_unambiguous(tmp_path: Path) -> None:
