@@ -1,0 +1,10 @@
+site,url,sha256
+site-a,https://shards.site-a.example.org/steers/shards/site-a-1.fa,
+site-a,https://shards.site-a.example.org/steers/shards/site-a-2.fa,
+site-a,https://shards.site-a.example.org/steers/shards/site-a-3.fa,
+site-b,https://shards.site-b.example.org/steers/shards/site-b-1.fa,
+site-b,https://shards.site-b.example.org/steers/shards/site-b-2.fa,
+site-b,https://shards.site-b.example.org/steers/shards/site-b-3.fa,
+site-c,https://shards.site-c.example.org/steers/shards/site-c-1.fa,
+site-c,https://shards.site-c.example.org/steers/shards/site-c-2.fa,
+site-c,https://shards.site-c.example.org/steers/shards/site-c-3.fa,

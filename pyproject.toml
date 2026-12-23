@@ -31,9 +31,9 @@ package = false
 ga4gh-io-schema = { git = "https://github.com/elixir-cloud-aai/ga4gh-io-schema", rev = "f85b0422a02fcab92e117e2a37d94686d1b2eeb7" }
 
 [tool.pytest.ini_options]
-pythonpath = ["scripts", "demos/federated-analytics"]
+pythonpath = ["scripts", "demos/federated-analytics", "demos/steers-scatter-gather"]
 testpaths = ["tests"]
-addopts = "--cov=scripts --cov=demos/federated-analytics --cov-report=term-missing --cov-fail-under=100"
+addopts = "--cov=scripts --cov=demos/federated-analytics --cov=demos/steers-scatter-gather --cov-report=term-missing --cov-fail-under=100"
 
 [tool.ruff]
 extend-exclude = ["demos/2023-ecp-f2f"]
@@ -51,12 +51,12 @@ select = ["E", "F", "I", "B", "UP", "D", "ANN"]
 "tests/test_register_trs.py" = ["ANN401"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["catalogue", "federated_analytics", "generate_test_data", "local_stats", "register_trs"]
+known-first-party = ["catalogue", "federated_analytics", "generate_test_data", "local_stats", "register_trs", "scatter_gather"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.mypy]
 strict = true
-files = ["scripts", "demos/federated-analytics", "tests"]
-mypy_path = ["scripts", "demos/federated-analytics"]
+files = ["scripts", "demos/federated-analytics", "demos/steers-scatter-gather", "tests"]
+mypy_path = ["scripts", "demos/federated-analytics", "demos/steers-scatter-gather"]
