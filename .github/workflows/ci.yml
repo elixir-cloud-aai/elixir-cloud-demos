@@ -105,8 +105,8 @@ jobs:
       - name: Check the workflow catalogue
         run: python scripts/catalogue.py
 
-  workflow:
-    name: Workflow
+  workflow-test:
+    name: Workflow test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -142,6 +142,9 @@ jobs:
           echo "${NF_DIST_SHA256}  ${RUNNER_TEMP}/nextflow/nextflow" | sha256sum -c -
           chmod +x "${RUNNER_TEMP}/nextflow/nextflow"
           echo "NEXTFLOW=${RUNNER_TEMP}/nextflow/nextflow" >> "$GITHUB_ENV"
+      # Fails the job if Nextflow can't run, rather than letting the tests skip
+      - name: Check Nextflow
+        run: '"$NEXTFLOW" -version'
       # Runs the workflow on local shards, with tasks on the runner (no
       # network, no container engine); the tests skip only without NEXTFLOW
       - name: Run the scatter/gather workflow
@@ -152,7 +155,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [lint, test, catalogue, workflow]
+    needs: [lint, test, catalogue, workflow-test]
     permissions: {}
     steps:
       - name: Check results of all jobs

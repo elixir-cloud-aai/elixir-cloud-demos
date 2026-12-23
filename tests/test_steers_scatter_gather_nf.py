@@ -3,7 +3,7 @@
 They need Nextflow (the command ``nextflow``, or its path in ``NEXTFLOW``)
 and Python 3 on the host, but no network or container engine: the tasks run
 on the host, with shards from a temporary folder. Without Nextflow they are
-skipped; CI runs them in the job "Workflow".
+skipped; CI runs them in the job "Workflow test".
 """
 
 import hashlib
