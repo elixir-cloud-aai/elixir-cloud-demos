@@ -108,6 +108,10 @@ default routing. The WES
 service decides the work dir and where `outdir` goes; `wes get` lists the
 run's outputs.
 
+A workflow (and its Nextflow configuration) is code that runs at the WES
+service: submit runs only to services that run every workflow as untrusted
+code, in isolated runners without secrets.
+
 > [!NOTE]
 > Through a WES service, the gateway may never see where a shard sits:
 > Conquest stages the inputs of every run into its own storage (see the
@@ -127,7 +131,8 @@ prints its summary; it has no outputs, so the TES service needs no storage to
 write to, and the summaries come back in the job logs. Gather and report run
 on your computer.
 
-Write the jobs, one JSON file per shard (`tasks/<site>.<file name>.json`):
+Write the jobs, one JSON file per shard (`tasks/<site>.<file name>.json`),
+into a new folder (`tasks` refuses a folder that holds task files already):
 
 ```sh
 python3 demos/steers-scatter-gather/scatter_gather.py tasks shards.csv \
@@ -145,31 +150,38 @@ Configure the command line for the gateway: add a `TES` section to
 {"TES": {"base_path": "https://tes-gateway.example.org/ga4gh/tes/v1", "oauth_access_token_env": "TES_TOKEN"}}
 ```
 
-Send the jobs, wait for them, and read their summaries (Bash):
+Send the jobs, wait for them (at most an hour each), and read their
+summaries. Save this as a script and run it with `bash`, so that it stops at
+the first failed command:
 
 ```sh
+set -euo pipefail
 export TES_TOKEN=<access token for the gateway>
-mkdir -p summaries
+mkdir summaries
 for task in tasks/*.json; do
   ga4gh-cli tes create "$task" > "${task%.json}.id"
 done
 for id_file in tasks/*.id; do
   id=$(cat "$id_file")
-  while state=$(ga4gh-cli tes status "$id"); do
+  for _ in $(seq 360); do
+    state=$(ga4gh-cli tes status "$id")
     case "$state" in COMPLETE|*ERROR|CANCELED|PREEMPTED) break ;; esac
     sleep 10
   done
-  ga4gh-cli tes log "$id" stdout:0:0 > "summaries/$(basename "${id_file%.id}").json"
+  echo "$id: $state"
+  if [ "$state" = COMPLETE ]; then
+    ga4gh-cli tes log "$id" stdout:0:0 > "summaries/$(basename "${id_file%.id}").json"
+  fi
 done
 python3 demos/steers-scatter-gather/scatter_gather.py gather summaries/*.json \
-  --expect "$(ls tasks/*.json | wc -l)" -o gathered.json
+  --sheet shards.csv -o gathered.json
 python3 demos/steers-scatter-gather/scatter_gather.py report gathered.json -o report.md
 ```
 
-`gather` fails if a job left no summary (it ended in an error state, or a
-status request failed, for example); `ga4gh-cli tes get <id> FULL` shows
-why. Which TES service ran each
-job is the gateway's record of the job, not part of the summary.
+`gather --sheet` fails unless there is a summary for exactly the shards of
+the sheet, so a job that didn't complete (the script prints each job's last
+state) stops it; `ga4gh-cli tes get <id> FULL` shows why. Which TES service
+ran each job is the gateway's record of the job, not part of the summary.
 
 The TES services need to:
 
