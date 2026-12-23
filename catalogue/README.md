@@ -63,9 +63,13 @@ for example `-profile docker` (the values replace the test profile). Remarks:
   about 16 GB; generic-issues#264 skipped some with `--skip_bbsplit true
   --skip_qualimap true --skip_rseqc true --skip_dupradar true
   --skip_deseq2_qc true --skip_biotype_qc true`.
-- **nf-core/sarek**: the test profile sets an `s3://` path
-  (`sentieon_dnascope_model`), so Nextflow needs its `nf-amazon` plugin to
-  validate the parameters.
+- **nf-core/sarek**: the test profile sets `sentieon_dnascope_model` to an
+  `s3://` path on AWS (`s3://ngi-igenomes/...`), which nf-schema checks
+  although the test run (Strelka) never reads it. The test values give the
+  same public object as an `https://` URL instead: where Nextflow's S3
+  client points at another object store (for example a WES's own, as with
+  Conquest), the `s3://` path fails with `NoSuchBucket`
+  (elixir-cloud-aai/generic-issues#264).
 - **epi2me-labs/wf-alignment**: the values are relative paths into the
   workflow's demo data, which must be unpacked next to the run:
   `wf-alignment-demo.tar.gz` from
