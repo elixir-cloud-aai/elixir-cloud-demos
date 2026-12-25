@@ -1,0 +1,174 @@
+{
+  "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
+  "title": "STEERS test workflow (FastQC), Snakemake port",
+  "description": "Quality control with FastQC, read trimming with cutadapt and assembly with hifiasm of one HiFi read file: the ELIXIR-STEERS benchmark workflow steers_fastqc as Snakemake.",
+  "x-ga4gh-workflow": {
+    "trs_tool_id": "steers-test-fastqc-smk",
+    "trs_version_id": "1.0.0",
+    "descriptor_type": "SMK",
+    "descriptor_type_version": "9.17.3",
+    "primary_descriptor_path": "Snakefile",
+    "checksum": [
+      {
+        "type": "sha-256",
+        "checksum": "bee140dadfef7e8d43cd9f237feeec1d2ff8e59ff93b3e6a8a36c9cd0fa8fa51"
+      }
+    ]
+  },
+  "type": "object",
+  "properties": {
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "title": "Reads",
+          "description": "HiFi reads in gzipped FASTQ (https URL).",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "application/gzip"
+          }
+        },
+        "id": {
+          "type": "string",
+          "title": "Sample name",
+          "description": "Prefix of the output files.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "default": "test-steers-fastqc"
+        },
+        "max_cpus": {
+          "type": "integer",
+          "title": "Maximum CPUs per task",
+          "minimum": 1,
+          "default": 16
+        },
+        "max_memory_gb": {
+          "type": "integer",
+          "title": "Maximum memory per task (GB)",
+          "minimum": 1,
+          "default": 128
+        },
+        "hifiasm_args": {
+          "type": "string",
+          "title": "Extra arguments of hifiasm",
+          "description": "For example -f0 (no k-mer Bloom filter) for small test inputs.",
+          "pattern": "^[A-Za-z0-9 ._=,-]*$",
+          "default": ""
+        },
+        "outdir": {
+          "type": "string",
+          "title": "Output directory",
+          "default": "results",
+          "x-ga4gh-hidden": true,
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+        },
+        "container_prefix": {
+          "type": "string",
+          "title": "Prefix of the image references",
+          "description": "\"docker://\" for local runs with Snakemake's Apptainer support; empty for TES.",
+          "enum": [
+            "",
+            "docker://"
+          ],
+          "default": "",
+          "x-ga4gh-hidden": true
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "fastqc_report": {
+          "type": "array",
+          "title": "FastQC report",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/html"
+            }
+          },
+          "x-ga4gh-output-glob": "results/fastqc/*_fastqc.html",
+          "description": "FastQC's report. Globs are relative to Snakemake's working directory; through a WES that keeps paths from the repository root (Conquest), they lie under the run's directory parameter."
+        },
+        "fastqc_zip": {
+          "type": "array",
+          "title": "FastQC data (zip)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "application/zip"
+            }
+          },
+          "x-ga4gh-output-glob": "results/fastqc/*_fastqc.zip"
+        },
+        "trimmed_reads": {
+          "type": "array",
+          "title": "Trimmed reads (cutadapt)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "application/gzip"
+            }
+          },
+          "x-ga4gh-output-glob": "results/cutadapt/*.trim.fastq.gz"
+        },
+        "cutadapt_log": {
+          "type": "array",
+          "title": "cutadapt log",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "results/cutadapt/*.cutadapt.log"
+        },
+        "primary_contigs": {
+          "type": "array",
+          "title": "Primary contigs (hifiasm)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "results/hifiasm/*.bp.p_ctg.gfa"
+        },
+        "unitigs": {
+          "type": "array",
+          "title": "Unitigs (hifiasm)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "text/plain"
+            }
+          },
+          "x-ga4gh-output-glob": "results/hifiasm/*.bp.p_utg.gfa"
+        },
+        "software_versions": {
+          "type": "array",
+          "title": "Software versions",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "application/yaml"
+            }
+          },
+          "x-ga4gh-output-glob": "results/pipeline_info/software_versions.yml"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
