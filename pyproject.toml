@@ -20,6 +20,13 @@ dev = [
   "types-jsonschema>=4.25",
   "types-pyyaml>=6.0",
 ]
+# The engines of the workflow ports in `demos/steers-fastqc` at the versions
+# that GA4GH WES services such as Conquest run; CI's "Workflow test" job
+# checks the ports with them (`tests/test_steers_fastqc_ports.py`)
+ports = [
+  "miniwdl==1.12.1",
+  "snakemake==9.17.3",
+]
 
 [tool.uv]
 package = false
