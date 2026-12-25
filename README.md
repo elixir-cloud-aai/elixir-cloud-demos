@@ -26,6 +26,7 @@ Follow the shortcuts in the following table to the individual demos.
 | --- | --- | --- |
 | [2023-ecp-f2f](demos/2023-ecp-f2f/README.md) | ELIXIR Compute Face-to-Face, Helsinki, Feb 7-8, 2023 | Task execution via the [Task Execution Service (TES) API](https://github.com/ga4gh/task-execution-schemas/) on Kubernetes and HPC; TES-based task distribution with random and distance-based task distribution logic; execution of a CWL workflow via the `cwl-tes` TES backend |
 | [federated-analytics](demos/federated-analytics/README.md) | Not yet given | The same analysis at two Nodes via TES tasks, optionally through the proTES gateway; only aggregates leave the Nodes and are combined into the result of the whole data set |
+| [steers-fastqc](demos/steers-fastqc/README.md) | Not yet given | The ELIXIR-STEERS benchmark workflow `steers_fastqc` (FastQC, cutadapt, hifiasm) ported from Nextflow to Snakemake and WDL, with the same steps and container images, to compare one workflow across three engines |
 | [steers-nf-bench](demos/steers-nf-bench/README.md) | Not yet given | Nextflow config that runs the ELIXIR-STEERS test workflows on small test inputs within modest memory limits (hifiasm without its 16 GB k-mer Bloom filter) |
 | [steers-scatter-gather](demos/steers-scatter-gather/README.md) | Not yet given | Scatter/gather Nextflow workflow over input shards at several sites, also as plain TES jobs, for measuring routing by data locality in a TES gateway |
 
@@ -40,7 +41,8 @@ every file. The data are made up; never add real or sensitive data.
 
 The folder [`catalogue/`](catalogue/README.md) describes real-world Nextflow
 workflows (nf-core pipelines, nextflow-io/rnaseq-nf, an EPI2ME workflow and
-the ELIXIR-STEERS test workflows) at released versions or pinned commits for
+the ELIXIR-STEERS test workflows), and Snakemake and WDL ports of one of
+them, at released versions or pinned commits for
 tests and benchmarks: a GA4GH I/O Schema per version, the values of its test
 profile, and the payloads to register it in TRS-Filer, with a check and a
 registration script.
