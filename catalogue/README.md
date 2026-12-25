@@ -1,7 +1,8 @@
 # Workflow catalogue
 
 Real-world workflows, each at one released version (the STEERS workflows
-at a pinned commit), described so that clients
+at a pinned commit, and our Snakemake and WDL ports of one of them at a port
+version), described so that clients
 and services can use them as tests and benchmarks: a [GA4GH I/O
 Schema][io-schema] of their inputs and outputs, the input values of their test
 profile, and the payloads to register them in a [TRS-Filer][trs-filer]
@@ -16,18 +17,21 @@ instance (GA4GH Tool Registry Service, TRS 2.0).
 | `epi2me-labs-wf-alignment` | `v1.2.6` | [epi2me-labs/wf-alignment](https://github.com/epi2me-labs/wf-alignment) | [c84a379](https://github.com/epi2me-labs/wf-alignment/tree/c84a3790700fda06c5d54863dc813f8ec29529dd) | 52 tasks; outputs in subdirectories of the task (`fastq_chunks/*.fastq.gz`), `stageAs` |
 | `steers-test-fastqc` | `254b8c4` | `steers_fastqc` of [scorreard/steers_test](https://github.com/scorreard/steers_test) | [254b8c4](https://github.com/scorreard/steers_test/tree/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_fastqc) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) |
 | `steers-test-falco` | `254b8c4` | `steers_falco` of [scorreard/steers_test](https://github.com/scorreard/steers_test) | [254b8c4](https://github.com/scorreard/steers_test/tree/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_falco) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) |
+| `steers-test-fastqc-smk` | `1.0.0` | Snakemake port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as Snakemake |
+| `steers-test-fastqc-wdl` | `1.0.0` | WDL port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as WDL 1.0 |
 
 The five public workflows were run with their test profiles through a TES
 backend (Funnel) with Nextflow 25.10.4 and 26.10.7 in
 [generic-issues#264](https://github.com/elixir-cloud-aai/generic-issues/issues/264),
 which lists the results; the STEERS workflows in
-[`demos/steers-nf-bench`](../demos/steers-nf-bench/README.md).
+[`demos/steers-nf-bench`](../demos/steers-nf-bench/README.md), and the
+ports in [`demos/steers-fastqc`](../demos/steers-fastqc/README.md).
 
 ## Layout
 
 ```text
 catalogue/
-  nextflow/<tool id>/
+  <language>/<tool id>/            nextflow (NFL), snakemake (SMK) or wdl (WDL)
     tool.json                      payload of PUT /tools/{id} (no versions)
     <version id>/
       ga4gh-io.schema.json         GA4GH I/O Schema of inputs and outputs
@@ -47,6 +51,18 @@ catalogue/
   checksum, and embeds the I/O Schema as a file of type `IO_SCHEMA` (a
   TRS-Filer extension). Versions are production versions (`is_production`)
   and not verified.
+- The Snakemake and WDL ports live in this repository, so their
+  `version.json` embeds the primary descriptor (`content`, with its SHA-256
+  checksum) instead of pointing to it at a commit: the entry doesn't depend
+  on the commit that merges it. A test (`tests/test_steers_fastqc_ports.py`)
+  checks that the embedded descriptor is the file in `demos/steers-fastqc`;
+  change both together, and give the port a new version id when it changes.
+  Their `descriptor_type_version` is the language version that GA4GH WES
+  services list for them: the Snakemake version (`9.17.3`, as Conquest lists
+  it) and `1.0` for WDL. The WDL I/O Schema names the entry point
+  (`steers_fastqc`) and maps the input `input` to the WDL input `reads`
+  (`x-ga4gh-parameter`); the globs of the Snakemake outputs are relative to
+  Snakemake's working directory.
 - `openapi/trs-filer-0.6.0/` holds `20250902.4854e2f.openapi.yaml` and
   `additions.openapi.yaml` of [TRS-Filer][trs-filer] at commit
   [f1e6e0d](https://github.com/elixir-cloud-aai/trs-filer/tree/f1e6e0dc8a344834b17a94b6020130d282fa91e5)
@@ -79,6 +95,9 @@ for example `-profile docker` (the values replace the test profile). Remarks:
   ([`demos/steers-nf-bench`](../demos/steers-nf-bench/README.md)): the test
   reads of the repository, 2 CPUs, 6 GB and the config folder of this
   repository at a pinned commit.
+- **Snakemake and WDL ports**: the same reads, 2 CPUs, 6 GB and `-f0` for
+  hifiasm (`hifiasm_args`), which the Nextflow workflow gets from the config
+  folder above.
 
 ## Check
 
@@ -129,6 +148,10 @@ export TRS_FILER_TOKEN=...
 uv run python scripts/register_trs.py --payloads catalogue/nextflow \
   --base-url https://trs.example.org/ga4gh/trs/v2 --apply
 ```
+
+Each language has a payload folder of its own: register the ports with
+`--payloads catalogue/snakemake` and `--payloads catalogue/wdl`, one run
+each.
 
 Credential: TRS-Filer lets any authenticated user add a tool, and makes them
 its owner; versions of an existing tool need its owner or maintainer role (or

@@ -1,0 +1,277 @@
+# Snakemake port of the ELIXIR-STEERS benchmark workflow steers_fastqc
+# (https://github.com/scorreard/steers_test, folder steers_fastqc, commit
+# 254b8c4be39072657e8bda884a3867d6770f0fdd): FastQC and cutadapt on one file
+# of HiFi reads, hifiasm on the trimmed reads, and the software versions.
+#
+# Same steps, commands, container images and output names as the Nextflow
+# workflow, whose processes come from nf-core/modules (MIT License); see
+# ../README.md for the parameters, how to run it and how it differs.
+
+import ipaddress
+import re
+import socket
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from snakemake import __version__ as SNAKEMAKE_VERSION
+
+# Images of the Nextflow workflow's processes (nf-core modules, quay.io as the
+# registry), pinned by digest only: Apptainer refuses references with both a
+# tag and a digest. Tags: fastqc 0.12.1--hdfd78af_0, cutadapt
+# 5.0--991bbd2e184b7014, hifiasm 0.25.0--h5ca1c30_0, multiqc 1.17--pyhdfd78af_0
+FASTQC_IMAGE = "quay.io/biocontainers/fastqc@sha256:e194048df39c3145d9b4e0a14f4da20b59d59250465b6f2a9cb698445fd45900"
+CUTADAPT_IMAGE = "community.wave.seqera.io/library/cutadapt@sha256:a24056df8beedf9242030606c0f05ca081aef344b2af56c550d3fca4f52c29b7"
+HIFIASM_IMAGE = "quay.io/biocontainers/hifiasm@sha256:5dc4c88cabceb56445f44e785dae252e13fb8131e9bde54028bfb4102a3f424d"
+VERSIONS_IMAGE = "quay.io/biocontainers/multiqc@sha256:78598f0c32b33da8221441677e5301089c28a67eeadd554d9c4a03f7b7ff1312"
+
+PORT_VERSION = "1.0.0"
+
+# TES servers take image references as they are, while Snakemake's own
+# Apptainer support needs "docker://" in front of them: "" (default) for runs
+# through a TES executor, "docker://" for local runs with --sdm apptainer
+CONTAINER_PREFIX = str(config.get("container_prefix", ""))
+if CONTAINER_PREFIX not in ("", "docker://"):
+    raise ValueError("config: 'container_prefix' must be \"\" or \"docker://\"")
+
+if "input" not in config:
+    raise ValueError("config: 'input' (https URL of the reads) is required")
+INPUT = str(config["input"])
+if urllib.parse.urlsplit(INPUT).scheme != "https":
+    raise ValueError("config: 'input' must be an https URL")
+ID = str(config.get("id", "test-steers-fastqc"))
+# The id becomes a file name prefix and part of command lines; no ".", since
+# FastQC strips extensions such as .fq or .txt from the names of its reports
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", ID):
+    raise ValueError("config: 'id' may hold letters, digits, '_' and '-' only")
+OUTDIR = str(config.get("outdir", "results"))
+if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", OUTDIR) or ".." in OUTDIR.split("/"):
+    raise ValueError("config: 'outdir' must be a relative path")
+# reads/ and versions/ hold the workflow's intermediate files
+if OUTDIR.split("/")[0] in ("reads", "versions"):
+    raise ValueError("config: 'outdir' may not be in reads/ or versions/")
+MAX_CPUS = int(config.get("max_cpus", 16))
+MAX_MEMORY_GB = int(config.get("max_memory_gb", 128))
+if MAX_CPUS < 1 or MAX_MEMORY_GB < 1:
+    raise ValueError("config: 'max_cpus' and 'max_memory_gb' must be at least 1")
+HIFIASM_ARGS = str(config.get("hifiasm_args", ""))
+if not re.fullmatch(r"[A-Za-z0-9 ._=,-]*", HIFIASM_ARGS):
+    raise ValueError("config: 'hifiasm_args' may hold letters, digits, spaces and . _ = , - only")
+
+# Resources of the Nextflow workflow's process labels, capped by max_cpus and
+# max_memory_gb as its check_max() does: process_medium asks for 6 CPUs and
+# 36 GB, process_single for 1 CPU and 6 GB. Snakemake's mem_mb is in MB; TES
+# executors round it up to whole GB (1000 MB), so 1000 MB per GB keeps the
+# request at the same number of GB.
+MEDIUM_CPUS = min(6, MAX_CPUS)
+MEDIUM_MEM_MB = min(36, MAX_MEMORY_GB) * 1000
+SINGLE_CPUS = 1
+SINGLE_MEM_MB = min(6, MAX_MEMORY_GB) * 1000
+
+# The download runs where Snakemake runs (as Nextflow stages a remote input
+# itself), not as a job: see ../README.md, "Differences"
+localrules:
+    all,
+    fetch_reads,
+
+
+rule all:
+    input:
+        f"{OUTDIR}/fastqc/{ID}_fastqc.html",
+        f"{OUTDIR}/fastqc/{ID}_fastqc.zip",
+        f"{OUTDIR}/cutadapt/{ID}.trim.fastq.gz",
+        f"{OUTDIR}/cutadapt/{ID}.cutadapt.log",
+        f"{OUTDIR}/hifiasm/{ID}.bp.p_ctg.gfa",
+        f"{OUTDIR}/pipeline_info/software_versions.yml",
+
+
+# Limits of the download: the reads of the benchmark are 3 MB, real HiFi runs
+# tens of GB
+MAX_INPUT_BYTES = 200 * 1000**3
+MAX_INPUT_SECONDS = 6 * 3600
+DOWNLOAD_ATTEMPTS = 3
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def check_public_https(url):
+    """Refuse URLs that aren't https or whose host has a non-public address.
+
+    Keeps the download, which runs where Snakemake runs (through a WES: in its
+    environment), away from loopback, private and link-local addresses. The
+    host is resolved again for the connection, so this is no guarantee
+    against a name that changes its addresses in between.
+    """
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise ValueError(f"input: not an https URL: {url}")
+    try:
+        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
+    except OSError as error:
+        raise ValueError(f"input: can't resolve {parts.hostname}: {error}") from error
+    for info in infos:
+        address = ipaddress.ip_address(info[4][0].split("%")[0])
+        # NAT64 (64:ff9b::/96) carries an IPv4 address in its last 32 bits
+        if address.version == 6 and address in NAT64:
+            address = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+        if not address.is_global:
+            raise ValueError(f"input: {parts.hostname} has a non-public address")
+
+
+class PublicHttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects to public https URLs only."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_public_https(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# Where Snakemake runs, not as a job (see ../README.md, "Differences")
+rule fetch_reads:
+    output:
+        temp(f"reads/{ID}.fastq.gz"),
+    params:
+        # Another URL makes Snakemake download the reads again
+        url=INPUT,
+    run:
+        # Fails on any HTTP error, like Nextflow's checkIfExists. Only network
+        # errors and server errors (5xx) are tried again: a refused URL or a
+        # limit fails at once.
+        check_public_https(params.url)
+        opener = urllib.request.build_opener(PublicHttpsRedirects)
+        deadline = time.monotonic() + MAX_INPUT_SECONDS
+        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+            written = 0
+            try:
+                with opener.open(params.url, timeout=600) as answer, open(output[0], "wb") as out:
+                    while chunk := answer.read(1 << 20):
+                        written += len(chunk)
+                        if written > MAX_INPUT_BYTES or time.monotonic() > deadline:
+                            raise ValueError("input: larger than 200 GB or slower than 6 hours")
+                        out.write(chunk)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code < 500 or attempt == DOWNLOAD_ATTEMPTS:
+                    raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if attempt == DOWNLOAD_ATTEMPTS:
+                    raise
+            time.sleep(10 * attempt)
+
+
+rule fastqc:
+    input:
+        f"reads/{ID}.fastq.gz",
+    output:
+        html=f"{OUTDIR}/fastqc/{ID}_fastqc.html",
+        zip=f"{OUTDIR}/fastqc/{ID}_fastqc.zip",
+        versions=temp(f"versions/{ID}.fastqc.yml"),
+    params:
+        outdir=f"{OUTDIR}/fastqc",
+    threads: MEDIUM_CPUS
+    resources:
+        mem_mb=MEDIUM_MEM_MB,
+    container:
+        CONTAINER_PREFIX + FASTQC_IMAGE
+    shell:
+        # The nf-core module links the reads as <id>.<extension> (here
+        # <id>.gz) before FastQC runs, which names the reports after it
+        """
+        set -euo pipefail
+        tmp=$(mktemp -d)
+        ln -s "$(readlink -f {input})" "$tmp/{ID}.gz"
+        fastqc --quiet --threads {threads} --outdir {params.outdir} "$tmp/{ID}.gz"
+        rm -rf "$tmp"
+        printf '"FASTQC":\\n    fastqc: %s\\n' "$(fastqc --version | sed '/FastQC v/!d; s/.*v//')" > {output.versions}
+        """
+
+
+rule cutadapt:
+    input:
+        f"reads/{ID}.fastq.gz",
+    output:
+        reads=f"{OUTDIR}/cutadapt/{ID}.trim.fastq.gz",
+        log=f"{OUTDIR}/cutadapt/{ID}.cutadapt.log",
+        versions=temp(f"versions/{ID}.cutadapt.yml"),
+    threads: MEDIUM_CPUS
+    resources:
+        mem_mb=MEDIUM_MEM_MB,
+    container:
+        CONTAINER_PREFIX + CUTADAPT_IMAGE
+    shell:
+        """
+        set -euo pipefail
+        cutadapt -Z --cores {threads} -o {output.reads} {input} > {output.log}
+        printf '"CUTADAPT":\\n    cutadapt: %s\\n' "$(cutadapt --version)" > {output.versions}
+        """
+
+
+rule hifiasm:
+    input:
+        f"{OUTDIR}/cutadapt/{ID}.trim.fastq.gz",
+    output:
+        # What hifiasm writes for HiFi reads alone (no Hi-C, no trio data);
+        # the Nextflow module publishes the same files
+        raw_unitigs=f"{OUTDIR}/hifiasm/{ID}.bp.r_utg.gfa",
+        processed_unitigs=f"{OUTDIR}/hifiasm/{ID}.bp.p_utg.gfa",
+        primary_contigs=f"{OUTDIR}/hifiasm/{ID}.bp.p_ctg.gfa",
+        hap1_contigs=f"{OUTDIR}/hifiasm/{ID}.bp.hap1.p_ctg.gfa",
+        hap2_contigs=f"{OUTDIR}/hifiasm/{ID}.bp.hap2.p_ctg.gfa",
+        ec_bin=f"{OUTDIR}/hifiasm/{ID}.ec.bin",
+        ovlp_source_bin=f"{OUTDIR}/hifiasm/{ID}.ovlp.source.bin",
+        ovlp_reverse_bin=f"{OUTDIR}/hifiasm/{ID}.ovlp.reverse.bin",
+        log=f"{OUTDIR}/hifiasm/{ID}.stderr.log",
+        versions=temp(f"versions/{ID}.hifiasm.yml"),
+    params:
+        args=HIFIASM_ARGS,
+        outdir=f"{OUTDIR}/hifiasm",
+    threads: MEDIUM_CPUS
+    resources:
+        mem_mb=MEDIUM_MEM_MB,
+    container:
+        CONTAINER_PREFIX + HIFIASM_IMAGE
+    shell:
+        # hifiasm writes next to its -o prefix; the nf-core module's
+        # "2>| >(tee ...)" keeps its log and stderr
+        """
+        set -euo pipefail
+        hifiasm {params.args} -t {threads} -o {params.outdir}/{ID} {input} 2> >(tee {output.log} >&2)
+        printf '"HIFIASM":\\n    hifiasm: %s\\n' "$(hifiasm --version 2>&1)" > {output.versions}
+        """
+
+
+rule software_versions:
+    input:
+        f"versions/{ID}.fastqc.yml",
+        f"versions/{ID}.cutadapt.yml",
+        f"versions/{ID}.hifiasm.yml",
+    output:
+        f"{OUTDIR}/pipeline_info/software_versions.yml",
+    params:
+        engine=f"Snakemake {SNAKEMAKE_VERSION}",
+        port=PORT_VERSION,
+    threads: SINGLE_CPUS
+    resources:
+        mem_mb=SINGLE_MEM_MB,
+    container:
+        CONTAINER_PREFIX + VERSIONS_IMAGE
+    shell:
+        # As the nf-core module custom/dumpsoftwareversions: the tools'
+        # versions by process, its own Python and PyYAML, and the workflow
+        """
+        set -euo pipefail
+        cat {input} > versions.collated.yml
+        python3 - '{params.engine}' '{params.port}' versions.collated.yml {output} <<'EOF'
+import platform, sys
+import yaml
+engine, port, collated, out = sys.argv[1:5]
+with open(collated) as f:
+    versions = yaml.load(f, Loader=yaml.BaseLoader) or {{}}
+versions["CUSTOM_DUMPSOFTWAREVERSIONS"] = {{"python": platform.python_version(), "yaml": yaml.__version__}}
+name, _, version = engine.partition(" ")
+versions["Workflow"] = {{name: version, "steers_fastqc (Snakemake port)": port}}
+with open(out, "w") as f:
+    yaml.dump(versions, f, default_flow_style=False)
+EOF
+        rm -f versions.collated.yml
+        """

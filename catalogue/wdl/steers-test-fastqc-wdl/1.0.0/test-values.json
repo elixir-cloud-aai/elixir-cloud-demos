@@ -1,0 +1,6 @@
+{
+  "input": "https://raw.githubusercontent.com/scorreard/steers_test/254b8c4be39072657e8bda884a3867d6770f0fdd/test_hifi.fastq.gz",
+  "max_cpus": 2,
+  "max_memory_gb": 6,
+  "hifiasm_args": "-f0"
+}

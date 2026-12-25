@@ -128,9 +128,10 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.13.6"
+      # With the engines of the Snakemake and WDL ports (group `ports`)
       - name: Install dependencies
         run: |
-          uv sync --locked --python "$(which python)"
+          uv sync --locked --group ports --python "$(which python)"
           echo "${PWD}/.venv/bin" >> "$GITHUB_PATH"
       # The self-contained launcher, checked against its pinned checksum; it
       # runs on the runner's default Java (17 or later)
@@ -149,6 +150,17 @@ jobs:
       # network, no container engine); the tests skip only without NEXTFLOW
       - name: Run the scatter/gather workflow
         run: pytest --no-cov -rs tests/test_steers_scatter_gather_nf.py
+      # Fails the job if an engine is missing, rather than letting the tests
+      # skip; then a Snakemake dry run and miniwdl's check of the ports (no
+      # task runs, no network)
+      - name: Check the workflow ports
+        env:
+          SNAKEMAKE: ${{ github.workspace }}/.venv/bin/snakemake
+          MINIWDL: ${{ github.workspace }}/.venv/bin/miniwdl
+        run: |
+          "$SNAKEMAKE" --version
+          test -x "$MINIWDL"
+          pytest --no-cov -rs tests/test_steers_fastqc_ports.py
 
   passed:
     name: CI passed

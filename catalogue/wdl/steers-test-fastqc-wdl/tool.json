@@ -1,0 +1,20 @@
+{
+  "name": "STEERS test workflow (FastQC), WDL port",
+  "organization": "ELIXIR-STEERS",
+  "description": "ELIXIR-STEERS Task 3.3 benchmark workflow steers_fastqc of https://github.com/scorreard/steers_test (FastQC, cutadapt and hifiasm on HiFi reads) as WDL: the same steps, commands and container images.",
+  "toolclass": {
+    "id": "workflow",
+    "name": "Workflow",
+    "description": "A workflow."
+  },
+  "tags": [
+    "wdl",
+    "test-catalogue",
+    "elixir-steers",
+    "benchmark"
+  ],
+  "aliases": [
+    "https://github.com/scorreard/steers_test"
+  ],
+  "versions": []
+}

@@ -44,7 +44,7 @@ OPENAPI_DIR = CATALOGUE / "openapi" / "trs-filer-0.6.0"
 SPEC_URI = "urn:trs-filer:openapi"
 # Test data may live on S3 (e.g. nf-core/sarek's test profile)
 ALLOWED_SCHEMES = ("drs", "https", "s3")
-LANGUAGES = {"nextflow": "NFL"}
+LANGUAGES = {"nextflow": "NFL", "snakemake": "SMK", "wdl": "WDL"}
 SCHEMA_FILE = "ga4gh-io.schema.json"
 VALUES_FILE = "test-values.json"
 VERSION_FILE = "version.json"
