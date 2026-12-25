@@ -11,6 +11,7 @@ import ipaddress
 import re
 import socket
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -89,6 +90,8 @@ rule all:
 # tens of GB
 MAX_INPUT_BYTES = 200 * 1000**3
 MAX_INPUT_SECONDS = 6 * 3600
+DOWNLOAD_ATTEMPTS = 3
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 
 def check_public_https(url):
@@ -107,7 +110,11 @@ def check_public_https(url):
     except OSError as error:
         raise ValueError(f"input: can't resolve {parts.hostname}: {error}") from error
     for info in infos:
-        if not ipaddress.ip_address(info[4][0].split("%")[0]).is_global:
+        address = ipaddress.ip_address(info[4][0].split("%")[0])
+        # NAT64 (64:ff9b::/96) carries an IPv4 address in its last 32 bits
+        if address.version == 6 and address in NAT64:
+            address = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+        if not address.is_global:
             raise ValueError(f"input: {parts.hostname} has a non-public address")
 
 
@@ -126,20 +133,30 @@ rule fetch_reads:
     params:
         # Another URL makes Snakemake download the reads again
         url=INPUT,
-    # Transient network errors; Snakemake removes a partial file before a retry
-    retries: 2
     run:
-        # Fails on any HTTP error, like Nextflow's checkIfExists
+        # Fails on any HTTP error, like Nextflow's checkIfExists. Only network
+        # errors and server errors (5xx) are tried again: a refused URL or a
+        # limit fails at once.
         check_public_https(params.url)
         opener = urllib.request.build_opener(PublicHttpsRedirects)
         deadline = time.monotonic() + MAX_INPUT_SECONDS
-        written = 0
-        with opener.open(params.url, timeout=600) as answer, open(output[0], "wb") as out:
-            while chunk := answer.read(1 << 20):
-                written += len(chunk)
-                if written > MAX_INPUT_BYTES or time.monotonic() > deadline:
-                    raise ValueError("input: larger than 200 GB or slower than 6 hours")
-                out.write(chunk)
+        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+            written = 0
+            try:
+                with opener.open(params.url, timeout=600) as answer, open(output[0], "wb") as out:
+                    while chunk := answer.read(1 << 20):
+                        written += len(chunk)
+                        if written > MAX_INPUT_BYTES or time.monotonic() > deadline:
+                            raise ValueError("input: larger than 200 GB or slower than 6 hours")
+                        out.write(chunk)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code < 500 or attempt == DOWNLOAD_ATTEMPTS:
+                    raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if attempt == DOWNLOAD_ATTEMPTS:
+                    raise
+            time.sleep(10 * attempt)
 
 
 rule fastqc:

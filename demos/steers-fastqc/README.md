@@ -115,10 +115,11 @@ workflow, `steers_fastqc.reads` and so on).
   does), with that environment's network access; the port takes only https
   URLs of hosts with public addresses, also after redirects (a name that
   changes its addresses between the check and the connection isn't caught),
-  stops above 200 GB or after 6 hours, retries twice and downloads again
+  stops above 200 GB or after 6 hours, tries network and server errors
+  (5xx) up to three times and downloads again
   when the URL changes. In the WDL port, the jobs read the path of the reads
   from a file instead of putting it into their commands, since the engine
-  takes it from the URL. miniwdl downloads a `File`
+  takes it from the URL. The WDL port was run with miniwdl only. miniwdl downloads a `File`
   given as a URL in a job of its own (its `aria2c` image), which through a TES
   backend is one more job.
 - **Output paths:** Snakemake writes to `<outdir>/<step>/`, as Nextflow
