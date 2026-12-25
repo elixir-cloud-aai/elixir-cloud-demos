@@ -153,6 +153,7 @@ def test_snakemake_dry_run_plans_the_four_jobs(tmp_path: Path) -> None:
         ["input=https://example.org/x.fastq.gz", "max_cpus=0"],
         ["input=http://example.org/x.fastq.gz"],
         ["input=https://example.org/x.fastq.gz", "id=sample.fq"],
+        ["input=https://example.org/x.fastq.gz", "outdir=reads/x"],
     ],
     ids=[
         "no-input",
@@ -164,6 +165,7 @@ def test_snakemake_dry_run_plans_the_four_jobs(tmp_path: Path) -> None:
         "cpus",
         "http",
         "id-dot",
+        "outdir-reads",
     ],
 )
 def test_snakemake_refuses_bad_config(tmp_path: Path, config: list[str]) -> None:
@@ -252,3 +254,15 @@ def test_wdl_tasks_check_the_inputs_first() -> None:
             "set -euo pipefail",
             'if [ "~{inputs_ok}" != true ]; then',
         ], task.name
+        # The path of the reads, which the engine chooses, never goes into
+        # the command itself
+        assert "~{reads}" not in "".join(parts), task.name
+        assert "~{write_lines([reads])}" in "".join(parts), task.name
+
+
+def test_snakemake_catalogue_fixes_outdir() -> None:
+    """The catalogue's output globs hold only for the default outdir."""
+    schema = json.loads((ENTRIES["SMK"][0] / "ga4gh-io.schema.json").read_text())
+    outdir = schema["properties"]["inputs"]["properties"]["outdir"]
+    assert outdir["enum"] == ["results"]
+    assert outdir["default"] == "results"

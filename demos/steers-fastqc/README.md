@@ -53,7 +53,7 @@ nf-core/modules), in the same container images, pinned by digest only
 | `max_cpus` | `max_cpus` | `--max_cpus` | 16 | CPUs per step at most |
 | `max_memory_gb` | `max_memory_gb` | `--max_memory` | 128 | Memory per step at most, in GB (Nextflow: a memory unit such as `6.GB`) |
 | `hifiasm_args` | `hifiasm_args` | `ext.args` of `HIFIASM` in a config | `""` | Extra arguments of hifiasm, for example `-f0` (letters, digits, spaces and `. _ = , -`); none that changes which files hifiasm writes (such as `--primary`, or Hi-C and trio options): its outputs are fixed |
-| `outdir` | - | `--outdir` | `results` | Output folder, relative (WDL engines decide where outputs go) |
+| `outdir` | - | `--outdir` | `results` | Output folder, relative, not in `reads/` or `versions/` (WDL engines decide where outputs go; the catalogue fixes it to `results`) |
 | `container_prefix` | - | - | `""` | `docker://` for local runs with Snakemake's Apptainer support (see below) |
 
 Each step asks for the resources of its Nextflow process label, capped by
@@ -113,7 +113,12 @@ workflow, `steers_fastqc.reads` and so on).
   only some of them (Conquest's supports `s3://` only). Through a WES, the
   download then runs in the WES's own environment (as Nextflow's staging
   does), with that environment's network access; the port takes only https
-  URLs and follows only redirects to https URLs. miniwdl downloads a `File`
+  URLs of hosts with public addresses, also after redirects (a name that
+  changes its addresses between the check and the connection isn't caught),
+  stops above 200 GB or after 6 hours, retries twice and downloads again
+  when the URL changes. In the WDL port, the jobs read the path of the reads
+  from a file instead of putting it into their commands, since the engine
+  takes it from the URL. miniwdl downloads a `File`
   given as a URL in a job of its own (its `aria2c` image), which through a TES
   backend is one more job.
 - **Output paths:** Snakemake writes to `<outdir>/<step>/`, as Nextflow

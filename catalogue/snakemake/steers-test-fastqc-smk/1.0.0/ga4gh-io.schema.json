@@ -11,7 +11,7 @@
     "checksum": [
       {
         "type": "sha-256",
-        "checksum": "a0abb68b5779a08b757f2ce992e91d677195a73b3533cba3a4dfbc0e2c1922dd"
+        "checksum": "ff4264e5c2b916ae0b8ccaefec7682d914afee8997bf110a8cc69ea490e097d7"
       }
     ]
   },
@@ -60,7 +60,10 @@
           "title": "Output directory",
           "default": "results",
           "x-ga4gh-hidden": true,
-          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+          "description": "Fixed in the catalogue, so that the output globs below hold.",
+          "enum": [
+            "results"
+          ]
         },
         "container_prefix": {
           "type": "string",

@@ -112,7 +112,10 @@ task fastqc {
       echo "id, hifiasm_args, max_cpus or max_memory_gb has a value that isn't allowed (see the README)" >&2
       exit 1
     fi
-    ln -s "~{reads}" "~{id}.gz"
+    # The engine chooses the path of the reads (from the URL's file name):
+    # read it from a file instead of putting it into the command
+    reads="$(head -n 1 '~{write_lines([reads])}')"
+    ln -s "$reads" "~{id}.gz"
     fastqc --quiet --threads ~{cpus} "~{id}.gz"
     rm -f "~{id}.gz"
     printf '"FASTQC":\n    fastqc: %s\n' "$(fastqc --version | sed '/FastQC v/!d; s/.*v//')" > versions.yml
@@ -147,7 +150,8 @@ task cutadapt {
       echo "id, hifiasm_args, max_cpus or max_memory_gb has a value that isn't allowed (see the README)" >&2
       exit 1
     fi
-    cutadapt -Z --cores ~{cpus} -o "~{id}.trim.fastq.gz" "~{reads}" > "~{id}.cutadapt.log"
+    reads="$(head -n 1 '~{write_lines([reads])}')"
+    cutadapt -Z --cores ~{cpus} -o "~{id}.trim.fastq.gz" "$reads" > "~{id}.cutadapt.log"
     printf '"CUTADAPT":\n    cutadapt: %s\n' "$(cutadapt --version)" > versions.yml
   >>>
 
@@ -184,7 +188,8 @@ task hifiasm {
       echo "id, hifiasm_args, max_cpus or max_memory_gb has a value that isn't allowed (see the README)" >&2
       exit 1
     fi
-    hifiasm ~{args} -t ~{cpus} -o "~{id}" "~{reads}" 2> >(tee "~{id}.stderr.log" >&2)
+    reads="$(head -n 1 '~{write_lines([reads])}')"
+    hifiasm ~{args} -t ~{cpus} -o "~{id}" "$reads" 2> >(tee "~{id}.stderr.log" >&2)
     printf '"HIFIASM":\n    hifiasm: %s\n' "$(hifiasm --version 2>&1)" > versions.yml
   >>>
 
