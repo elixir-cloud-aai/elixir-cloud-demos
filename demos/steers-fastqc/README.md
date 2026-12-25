@@ -123,8 +123,9 @@ workflow, `steers_fastqc.reads` and so on).
   port's version instead of Nextflow and `nf-core/steersfastqc`. WDL has no
   portable way to read the engine's version, so it names the language.
 - **Memory:** Snakemake's port requests 1000 MB per GB (6 GB is 6000 MB),
-  WDL and Nextflow GiB. TES executors such as Conquest's round both to the
-  same whole number of GB (6), which is what TES requests carry.
+  WDL and Nextflow GiB. How a TES executor converts either to the TES
+  request's `ram_gb` is up to the engine; the benchmark records what each
+  job asked for.
 - **Images without a tag:** Snakemake's container directive and WDL's
   `docker` attribute name the images by digest only. TES servers take the
   reference as it is; Snakemake's own Apptainer support needs `docker://` in
