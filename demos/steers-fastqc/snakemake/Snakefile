@@ -32,14 +32,15 @@ if CONTAINER_PREFIX not in ("", "docker://"):
     raise ValueError("config: 'container_prefix' must be \"\" or \"docker://\"")
 
 if "input" not in config:
-    raise ValueError("config: 'input' (URL of the reads, https or http) is required")
+    raise ValueError("config: 'input' (https URL of the reads) is required")
 INPUT = str(config["input"])
-if urllib.parse.urlsplit(INPUT).scheme not in ("https", "http"):
-    raise ValueError("config: 'input' must be an https or http URL")
+if urllib.parse.urlsplit(INPUT).scheme != "https":
+    raise ValueError("config: 'input' must be an https URL")
 ID = str(config.get("id", "test-steers-fastqc"))
-# The id becomes a file name prefix and part of command lines
-if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", ID):
-    raise ValueError("config: 'id' may hold letters, digits, '.', '_' and '-' only")
+# The id becomes a file name prefix and part of command lines; no ".", since
+# FastQC strips extensions such as .fq or .txt from the names of its reports
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", ID):
+    raise ValueError("config: 'id' may hold letters, digits, '_' and '-' only")
 OUTDIR = str(config.get("outdir", "results"))
 if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", OUTDIR) or ".." in OUTDIR.split("/"):
     raise ValueError("config: 'outdir' must be a relative path")
@@ -78,12 +79,23 @@ rule all:
         f"{OUTDIR}/pipeline_info/software_versions.yml",
 
 
+class HttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects to https URLs only."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlsplit(newurl).scheme != "https":
+            raise ValueError(f"input: redirect to a URL that isn't https: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# Where Snakemake runs, not as a job (see ../README.md, "Differences")
 rule fetch_reads:
     output:
         temp(f"reads/{ID}.fastq.gz"),
     run:
         # Fails on any HTTP error, like Nextflow's checkIfExists
-        with urllib.request.urlopen(INPUT, timeout=600) as answer, open(output[0], "wb") as out:
+        opener = urllib.request.build_opener(HttpsRedirects)
+        with opener.open(INPUT, timeout=600) as answer, open(output[0], "wb") as out:
             while chunk := answer.read(1 << 20):
                 out.write(chunk)
 

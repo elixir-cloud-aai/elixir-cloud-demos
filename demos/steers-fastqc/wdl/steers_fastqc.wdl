@@ -27,10 +27,24 @@ workflow steers_fastqc {
   Int medium_memory_gb = if max_memory_gb < 36 then max_memory_gb else 36
   Int single_memory_gb = if max_memory_gb < 6 then max_memory_gb else 6
 
+  # id and hifiasm_args end up in command lines and file names. WDL 1.0 can't
+  # stop a workflow on a bad value, so the tasks get the values with every
+  # character outside the allowed ones removed, and inputs_ok, which makes
+  # each task fail first thing if anything was removed (the raw values never
+  # reach a command). id: letters, digits, "_" and "-" (no ".", since FastQC
+  # strips extensions such as .fq from the names of its reports);
+  # hifiasm_args: letters, digits, spaces and . _ = , -
+  String safe_id = sub(id, "[^A-Za-z0-9_-]", "")
+  String safe_hifiasm_args = sub(hifiasm_args, "[^A-Za-z0-9 ._=,-]", "")
+  Boolean inputs_ok = safe_id == id && safe_hifiasm_args == hifiasm_args
+    && safe_id != "" && sub(id, "^[A-Za-z0-9].*", "") == "" && max_cpus >= 1
+    && max_memory_gb >= 1
+
   call fastqc {
     input:
       reads = reads,
-      id = id,
+      id = safe_id,
+      inputs_ok = inputs_ok,
       cpus = medium_cpus,
       memory_gb = medium_memory_gb
   }
@@ -38,7 +52,8 @@ workflow steers_fastqc {
   call cutadapt {
     input:
       reads = reads,
-      id = id,
+      id = safe_id,
+      inputs_ok = inputs_ok,
       cpus = medium_cpus,
       memory_gb = medium_memory_gb
   }
@@ -46,8 +61,9 @@ workflow steers_fastqc {
   call hifiasm {
     input:
       reads = cutadapt.trimmed_reads,
-      id = id,
-      args = hifiasm_args,
+      id = safe_id,
+      args = safe_hifiasm_args,
+      inputs_ok = inputs_ok,
       cpus = medium_cpus,
       memory_gb = medium_memory_gb
   }
@@ -83,6 +99,7 @@ task fastqc {
   input {
     File reads
     String id
+    Boolean inputs_ok
     Int cpus
     Int memory_gb
   }
@@ -91,6 +108,10 @@ task fastqc {
   # before FastQC runs, which names the reports after it
   command <<<
     set -euo pipefail
+    if [ "~{inputs_ok}" != true ]; then
+      echo "id, hifiasm_args, max_cpus or max_memory_gb has a value that isn't allowed (see the README)" >&2
+      exit 1
+    fi
     ln -s "~{reads}" "~{id}.gz"
     fastqc --quiet --threads ~{cpus} "~{id}.gz"
     rm -f "~{id}.gz"
@@ -115,12 +136,17 @@ task cutadapt {
   input {
     File reads
     String id
+    Boolean inputs_ok
     Int cpus
     Int memory_gb
   }
 
   command <<<
     set -euo pipefail
+    if [ "~{inputs_ok}" != true ]; then
+      echo "id, hifiasm_args, max_cpus or max_memory_gb has a value that isn't allowed (see the README)" >&2
+      exit 1
+    fi
     cutadapt -Z --cores ~{cpus} -o "~{id}.trim.fastq.gz" "~{reads}" > "~{id}.cutadapt.log"
     printf '"CUTADAPT":\n    cutadapt: %s\n' "$(cutadapt --version)" > versions.yml
   >>>
@@ -144,6 +170,7 @@ task hifiasm {
     File reads
     String id
     String args
+    Boolean inputs_ok
     Int cpus
     Int memory_gb
   }
@@ -153,6 +180,10 @@ task hifiasm {
   # stderr, as in the module.
   command <<<
     set -euo pipefail
+    if [ "~{inputs_ok}" != true ]; then
+      echo "id, hifiasm_args, max_cpus or max_memory_gb has a value that isn't allowed (see the README)" >&2
+      exit 1
+    fi
     hifiasm ~{args} -t ~{cpus} -o "~{id}" "~{reads}" 2> >(tee "~{id}.stderr.log" >&2)
     printf '"HIFIASM":\n    hifiasm: %s\n' "$(hifiasm --version 2>&1)" > versions.yml
   >>>

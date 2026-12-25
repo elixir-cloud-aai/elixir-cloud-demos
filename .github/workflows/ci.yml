@@ -155,8 +155,8 @@ jobs:
       # task runs, no network)
       - name: Check the workflow ports
         env:
-          SNAKEMAKE: .venv/bin/snakemake
-          MINIWDL: .venv/bin/miniwdl
+          SNAKEMAKE: ${{ github.workspace }}/.venv/bin/snakemake
+          MINIWDL: ${{ github.workspace }}/.venv/bin/miniwdl
         run: |
           "$SNAKEMAKE" --version
           test -x "$MINIWDL"

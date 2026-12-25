@@ -81,7 +81,11 @@ uv run python scripts/catalogue.py
 
 The workflow tests of `steers-scatter-gather` also need
 [Nextflow][req-nextflow] (on the `PATH`, or its path in `NEXTFLOW`); without
-it, `pytest` skips them.
+it, `pytest` skips them. The checks of the Snakemake and WDL ports of
+`steers-fastqc` need Snakemake and miniwdl: `uv sync --group ports` installs
+them (or give their paths in `SNAKEMAKE` and `MINIWDL`); without them,
+`pytest` skips those checks. The group pins `packaging` below 26 for all
+groups (Snakemake 9.17.3 requires it).
 
 ## Versioning
 

@@ -48,11 +48,11 @@ nf-core/modules), in the same container images, pinned by digest only
 
 | Snakemake (config) | WDL (input) | Nextflow | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `input` | `reads` | `--input` | (required) | The reads: an https or http URL (Snakemake); a `File`, also a URL with engines that download them (miniwdl does) |
-| `id` | `id` | `--id` | `test-steers-fastqc` | Prefix of the output files: letters, digits, `.`, `_` and `-` |
+| `input` | `reads` | `--input` | (required) | The reads: an https URL (Snakemake; redirects only to https URLs); a `File`, also a URL with engines that download them (miniwdl does) |
+| `id` | `id` | `--id` | `test-steers-fastqc` | Prefix of the output files: a letter or digit, then letters, digits, `_` and `-` (no `.`: FastQC strips extensions such as `.fq` from its reports' names) |
 | `max_cpus` | `max_cpus` | `--max_cpus` | 16 | CPUs per step at most |
 | `max_memory_gb` | `max_memory_gb` | `--max_memory` | 128 | Memory per step at most, in GB (Nextflow: a memory unit such as `6.GB`) |
-| `hifiasm_args` | `hifiasm_args` | `ext.args` of `HIFIASM` in a config | `""` | Extra arguments of hifiasm, for example `-f0` (letters, digits, spaces and `. _ = , -`) |
+| `hifiasm_args` | `hifiasm_args` | `ext.args` of `HIFIASM` in a config | `""` | Extra arguments of hifiasm, for example `-f0` (letters, digits, spaces and `. _ = , -`); none that changes which files hifiasm writes (such as `--primary`, or Hi-C and trio options): its outputs are fixed |
 | `outdir` | - | `--outdir` | `results` | Output folder, relative (WDL engines decide where outputs go) |
 | `container_prefix` | - | - | `""` | `docker://` for local runs with Snakemake's Apptainer support (see below) |
 
@@ -62,6 +62,13 @@ them: FastQC, cutadapt and hifiasm 6 CPUs and 36 GB, the software versions
 1 CPU and 6 GB. The ELIXIR-STEERS benchmark runs all three engines with 2
 CPUs, 6 GB and `-f0` for hifiasm, which turns off its 16 GB k-mer Bloom filter
 for the small test input (see [`steers-nf-bench`](../steers-nf-bench/README.md)).
+
+Both ports check `id`, `hifiasm_args`, `max_cpus` and `max_memory_gb` (at
+least 1), since these values end up in command lines and file names: the
+Snakemake port stops before planning, the WDL port fails its first job (WDL 1.0
+can't stop a workflow on a value, so the jobs get the values with disallowed
+characters removed and fail first thing if anything was removed). The I/O
+Schemas of the catalogue state the same patterns for clients.
 
 ## How to run it
 
@@ -103,15 +110,21 @@ workflow, `steers_fastqc.reads` and so on).
   the first step. The Snakemake port downloads it in the local rule
   `fetch_reads`, where Snakemake runs, not as a job: Snakemake reads remote
   files only through storage plugins, and a TES executor plugin may support
-  only some of them (Conquest's supports `s3://` only). miniwdl downloads a
-  `File` given as a URL in a task of its own (its `aria2c` image), which
-  through a TES backend is one more task.
+  only some of them (Conquest's supports `s3://` only). Through a WES, the
+  download then runs in the WES's own environment (as Nextflow's staging
+  does), with that environment's network access; the port takes only https
+  URLs and follows only redirects to https URLs. miniwdl downloads a `File`
+  given as a URL in a job of its own (its `aria2c` image), which through a TES
+  backend is one more job.
 - **Output paths:** Snakemake writes to `<outdir>/<step>/`, as Nextflow
   publishes them; WDL engines keep each output under its own folder (miniwdl:
   `out/<output name>/`) and report them by name.
 - **Software versions:** the `Workflow` entry names the engine and the
   port's version instead of Nextflow and `nf-core/steersfastqc`. WDL has no
   portable way to read the engine's version, so it names the language.
+- **Memory:** Snakemake's port requests 1000 MB per GB (6 GB is 6000 MB),
+  WDL and Nextflow GiB. TES executors such as Conquest's round both to the
+  same whole number of GB (6), which is what TES requests carry.
 - **Images without a tag:** Snakemake's container directive and WDL's
   `docker` attribute name the images by digest only. TES servers take the
   reference as it is; Snakemake's own Apptainer support needs `docker://` in

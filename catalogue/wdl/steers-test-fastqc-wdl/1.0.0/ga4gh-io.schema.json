@@ -12,7 +12,7 @@
     "checksum": [
       {
         "type": "sha-256",
-        "checksum": "813e60db337dd105fc5bc1c954dbc8bffe52e809acf3f88d63ab3bbc2d9c3fa1"
+        "checksum": "6f96d22a781ad707b8bef5f1c2a1f86051a63c4bb665ff7ed9220b0516d3c2bd"
       }
     ]
   },
@@ -38,7 +38,7 @@
           "type": "string",
           "title": "Sample name",
           "description": "Prefix of the output files.",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
           "default": "test-steers-fastqc"
         },
         "max_cpus": {
