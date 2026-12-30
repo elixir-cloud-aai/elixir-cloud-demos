@@ -1,0 +1,183 @@
+{
+  "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
+  "title": "STEERS test workflow (Falco), WDL port",
+  "description": "Quality control with Falco, read trimming with cutadapt and assembly with hifiasm of one HiFi read file: the ELIXIR-STEERS benchmark workflow steers_falco as WDL.",
+  "x-ga4gh-workflow": {
+    "trs_tool_id": "steers-test-falco-wdl",
+    "trs_version_id": "1.0.0",
+    "descriptor_type": "WDL",
+    "descriptor_type_version": "1.0",
+    "primary_descriptor_path": "steers_falco.wdl",
+    "entry_point": "steers_falco",
+    "checksum": [
+      {
+        "type": "sha-256",
+        "checksum": "673f756314b82073c68b9d0ca023d04e82bb70f78cb4a506100bfefcbec4a76f"
+      }
+    ]
+  },
+  "type": "object",
+  "properties": {
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "title": "Reads",
+          "description": "HiFi reads in gzipped FASTQ (https URL).",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "application/gzip"
+          },
+          "x-ga4gh-parameter": {
+            "name": "reads",
+            "type": "File"
+          }
+        },
+        "id": {
+          "type": "string",
+          "title": "Sample name",
+          "description": "Prefix of the output files.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "default": "test-steers-falco"
+        },
+        "max_cpus": {
+          "type": "integer",
+          "title": "Maximum CPUs per task",
+          "minimum": 1,
+          "default": 16
+        },
+        "max_memory_gb": {
+          "type": "integer",
+          "title": "Maximum memory per task (GB)",
+          "minimum": 1,
+          "default": 128
+        },
+        "hifiasm_args": {
+          "type": "string",
+          "title": "Extra arguments of hifiasm",
+          "description": "For example -f0 (no k-mer Bloom filter) for small test inputs.",
+          "pattern": "^[A-Za-z0-9 ._=,-]*$",
+          "default": ""
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "additionalProperties": false
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "falco_report": {
+          "title": "Falco report",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/html"
+          }
+        },
+        "falco_data": {
+          "title": "Falco data (FastQC format)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "falco_summary": {
+          "title": "Falco summary",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "trimmed_reads": {
+          "title": "Trimmed reads (cutadapt)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "application/gzip"
+          }
+        },
+        "cutadapt_log": {
+          "title": "cutadapt log",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "raw_unitigs": {
+          "title": "Raw unitigs (hifiasm)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "processed_unitigs": {
+          "title": "Unitigs (hifiasm)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "primary_contigs": {
+          "title": "Primary contigs (hifiasm)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "hap1_contigs": {
+          "title": "Haplotype 1 contigs (hifiasm)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "hap2_contigs": {
+          "title": "Haplotype 2 contigs (hifiasm)",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "hifiasm_bins": {
+          "type": "array",
+          "title": "hifiasm's binary files (error-corrected reads, overlaps)",
+          "items": {
+            "type": "string",
+            "x-ga4gh-file": {
+              "kind": "file",
+              "mediaType": "application/octet-stream"
+            }
+          }
+        },
+        "hifiasm_log": {
+          "title": "hifiasm log",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "text/plain"
+          }
+        },
+        "software_versions_yml": {
+          "title": "Software versions",
+          "type": "string",
+          "x-ga4gh-file": {
+            "kind": "file",
+            "mediaType": "application/yaml"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

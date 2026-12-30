@@ -1,7 +1,7 @@
 # Workflow catalogue
 
 Real-world workflows, each at one released version (the STEERS workflows
-at a pinned commit, and our Snakemake and WDL ports of one of them at a port
+at a pinned commit, and our Snakemake and WDL ports of them at a port
 version), described so that clients
 and services can use them as tests and benchmarks: a [GA4GH I/O
 Schema][io-schema] of their inputs and outputs, the input values of their test
@@ -19,13 +19,16 @@ instance (GA4GH Tool Registry Service, TRS 2.0).
 | `steers-test-falco` | `254b8c4` | `steers_falco` of [scorreard/steers_test](https://github.com/scorreard/steers_test) | [254b8c4](https://github.com/scorreard/steers_test/tree/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_falco) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) |
 | `steers-test-fastqc-smk` | `1.0.0` | Snakemake port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as Snakemake |
 | `steers-test-fastqc-wdl` | `1.0.0` | WDL port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as WDL 1.0 |
+| `steers-test-falco-smk` | `1.0.0` | Snakemake port of `steers_falco` ([`demos/steers-falco`](../demos/steers-falco/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) as Snakemake |
+| `steers-test-falco-wdl` | `1.0.0` | WDL port of `steers_falco` ([`demos/steers-falco`](../demos/steers-falco/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) as WDL 1.0 |
 
 The five public workflows were run with their test profiles through a TES
 backend (Funnel) with Nextflow 25.10.4 and 26.10.7 in
 [generic-issues#264](https://github.com/elixir-cloud-aai/generic-issues/issues/264),
 which lists the results; the STEERS workflows in
 [`demos/steers-nf-bench`](../demos/steers-nf-bench/README.md), and the
-ports in [`demos/steers-fastqc`](../demos/steers-fastqc/README.md).
+ports in [`demos/steers-fastqc`](../demos/steers-fastqc/README.md) and
+[`demos/steers-falco`](../demos/steers-falco/README.md).
 
 ## Layout
 
@@ -54,13 +57,13 @@ catalogue/
 - The Snakemake and WDL ports live in this repository, so their
   `version.json` embeds the primary descriptor (`content`, with its SHA-256
   checksum) instead of pointing to it at a commit: the entry doesn't depend
-  on the commit that merges it. A test (`tests/test_steers_fastqc_ports.py`)
-  checks that the embedded descriptor is the file in `demos/steers-fastqc`;
+  on the commit that merges it. A test (`tests/test_steers_ports.py`) checks
+  that the embedded descriptor is the file in the demo's folder;
   change both together, and give the port a new version id when it changes.
   Their `descriptor_type_version` is the language version that GA4GH WES
   services list for them: the Snakemake version (`9.17.3`, as Conquest lists
   it) and `1.0` for WDL. The WDL I/O Schema names the entry point
-  (`steers_fastqc`) and maps the input `input` to the WDL input `reads`
+  (for example `steers_fastqc`) and maps the input `input` to the WDL input `reads`
   (`x-ga4gh-parameter`); the globs of the Snakemake outputs are relative to
   Snakemake's working directory.
 - `openapi/trs-filer-0.6.0/` holds `20250902.4854e2f.openapi.yaml` and
