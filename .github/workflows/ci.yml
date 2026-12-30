@@ -160,7 +160,7 @@ jobs:
         run: |
           "$SNAKEMAKE" --version
           test -x "$MINIWDL"
-          pytest --no-cov -rs tests/test_steers_fastqc_ports.py
+          pytest --no-cov -rs tests/test_steers_ports.py
 
   passed:
     name: CI passed

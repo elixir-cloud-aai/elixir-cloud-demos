@@ -1,4 +1,7 @@
-"""Tests for the Snakemake and WDL ports of the STEERS workflow steers_fastqc.
+"""Tests for the Snakemake and WDL ports of the STEERS benchmark workflows.
+
+``steers_fastqc`` (``demos/steers-fastqc``) and ``steers_falco``
+(``demos/steers-falco``), which differ in the quality control step only.
 
 The checks of the files need nothing but Python. The checks with the engines
 need Snakemake (the command ``snakemake``, or its path in ``SNAKEMAKE``) and
@@ -7,8 +10,8 @@ them in the job "Workflow test" (dependency group ``ports``: ``uv sync
 --group ports``). They run no task: a Snakemake dry run, ``miniwdl check`` and
 the WDL workflow's own declarations (miniwdl's Python API). The ports are
 checked for their structure and their checks of the inputs only; that their
-outputs agree with the Nextflow workflow's was shown by runs by hand
-(``demos/steers-fastqc/README.md``, "What has been run").
+outputs agree with the Nextflow workflows' was shown by runs by hand (the
+READMEs, "What has been run").
 """
 
 import hashlib
@@ -17,31 +20,68 @@ import os
 import re
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-FOLDER = REPO_ROOT / "demos" / "steers-fastqc"
-SNAKEFILE = FOLDER / "snakemake" / "Snakefile"
-WDL = FOLDER / "wdl" / "steers_fastqc.wdl"
-README = FOLDER / "README.md"
 CATALOGUE = REPO_ROOT / "catalogue"
-ENTRIES = {
-    "SMK": (CATALOGUE / "snakemake" / "steers-test-fastqc-smk" / "1.0.0", SNAKEFILE),
-    "WDL": (CATALOGUE / "wdl" / "steers-test-fastqc-wdl" / "1.0.0", WDL),
-}
+
+
+@dataclass(frozen=True)
+class Ports:
+    """The ports of one workflow."""
+
+    # The quality control step: "fastqc" or "falco"
+    qc: str
+    # Its image (nf-core module at scorreard/steers_test 254b8c4, with
+    # quay.io as the registry), by digest
+    qc_image: str
+
+    @property
+    def folder(self) -> Path:
+        """The demo's folder."""
+        return REPO_ROOT / "demos" / f"steers-{self.qc}"
+
+    @property
+    def sources(self) -> dict[str, Path]:
+        """The port of each descriptor type."""
+        return {
+            "SMK": self.folder / "snakemake" / "Snakefile",
+            "WDL": self.folder / "wdl" / f"steers_{self.qc}.wdl",
+        }
+
+    @property
+    def entries(self) -> dict[str, Path]:
+        """The catalogue folder of each descriptor type."""
+        tool = f"steers-test-{self.qc}"
+        return {
+            "SMK": CATALOGUE / "snakemake" / f"{tool}-smk" / "1.0.0",
+            "WDL": CATALOGUE / "wdl" / f"{tool}-wdl" / "1.0.0",
+        }
+
+
+WORKFLOWS = [
+    Ports(
+        "fastqc",
+        "quay.io/biocontainers/fastqc@sha256:"
+        "e194048df39c3145d9b4e0a14f4da20b59d59250465b6f2a9cb698445fd45900",
+    ),
+    Ports(
+        "falco",
+        "quay.io/biocontainers/falco@sha256:"
+        "6e83a10b0f59f7c8c9ef377006583374635f48a2cecf553f7123f25090917da2",
+    ),
+]
 # Absolute, since the engines run in a temporary folder
 SNAKEMAKE = os.environ.get("SNAKEMAKE") or shutil.which("snakemake")
 SNAKEMAKE = os.path.abspath(SNAKEMAKE) if SNAKEMAKE else None
 MINIWDL = os.environ.get("MINIWDL") or shutil.which("miniwdl")
 MINIWDL = os.path.abspath(MINIWDL) if MINIWDL else None
-# The images of the Nextflow workflow's processes (nf-core modules at
-# scorreard/steers_test 254b8c4, with quay.io as the registry), by digest
-IMAGES = {
-    "quay.io/biocontainers/fastqc@sha256:"
-    "e194048df39c3145d9b4e0a14f4da20b59d59250465b6f2a9cb698445fd45900",
+# The images of the processes that both Nextflow workflows have, by digest
+SHARED_IMAGES = {
     "community.wave.seqera.io/library/cutadapt@sha256:"
     "a24056df8beedf9242030606c0f05ca081aef344b2af56c550d3fca4f52c29b7",
     "quay.io/biocontainers/hifiasm@sha256:"
@@ -53,6 +93,13 @@ IMAGES = {
 IMAGE = re.compile(
     r"[a-z0-9.-]+\.[a-z]+/[a-z0-9/._-]+(?::[\w.-]+)?@sha256:[0-9a-f]{64}"
 )
+
+
+@pytest.fixture(params=WORKFLOWS, ids=lambda ports: ports.qc)
+def ports(request: pytest.FixtureRequest) -> Ports:
+    """Each workflow's ports."""
+    assert isinstance(request.param, Ports)
+    return request.param
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -73,10 +120,10 @@ def _files(version: dict[str, Any], file_type: str) -> list[dict[str, Any]]:
     return [f for f in version["files"] if f["tool_file"]["file_type"] == file_type]
 
 
-@pytest.mark.parametrize("descriptor_type", sorted(ENTRIES))
-def test_catalogue_embeds_the_port(descriptor_type: str) -> None:
+@pytest.mark.parametrize("descriptor_type", ["SMK", "WDL"])
+def test_catalogue_embeds_the_port(ports: Ports, descriptor_type: str) -> None:
     """The catalogue's primary descriptor is the port, byte for byte."""
-    folder, source = ENTRIES[descriptor_type]
+    folder, source = ports.entries[descriptor_type], ports.sources[descriptor_type]
     version = _read(folder / "version.json")
     (primary,) = _files(version, "PRIMARY_DESCRIPTOR")
     text = source.read_text()
@@ -92,25 +139,27 @@ def test_catalogue_embeds_the_port(descriptor_type: str) -> None:
     ]
 
 
-@pytest.mark.parametrize("source", [SNAKEFILE, WDL], ids=["SMK", "WDL"])
-def test_ports_use_the_nextflow_images_by_digest(source: Path) -> None:
+@pytest.mark.parametrize("descriptor_type", ["SMK", "WDL"])
+def test_ports_use_the_nextflow_images_by_digest(
+    ports: Ports, descriptor_type: str
+) -> None:
     """Each port names exactly the four images, by digest and without a tag."""
-    found = set(IMAGE.findall(source.read_text()))
-    assert found == IMAGES
+    found = set(IMAGE.findall(ports.sources[descriptor_type].read_text()))
+    assert found == SHARED_IMAGES | {ports.qc_image}
 
 
-def test_ports_have_the_same_test_values() -> None:
+def test_ports_have_the_same_test_values(ports: Ports) -> None:
     """Both catalogue entries run on the same values."""
-    values = [_read(folder / "test-values.json") for folder, _ in ENTRIES.values()]
+    values = [_read(folder / "test-values.json") for folder in ports.entries.values()]
     assert values[0] == values[1]
     assert values[0]["hifiasm_args"] == "-f0"
 
 
-def test_ports_name_the_same_port_version() -> None:
+def test_ports_name_the_same_port_version(ports: Ports) -> None:
     """Every port version in the files is the catalogue's version id."""
     version = re.compile(r'"(\d+\.\d+\.\d+)"')
-    smk_folder, wdl_folder = ENTRIES["SMK"][0], ENTRIES["WDL"][0]
-    smk, wdl = SNAKEFILE.read_text(), WDL.read_text()
+    smk_folder, wdl_folder = ports.entries["SMK"], ports.entries["WDL"]
+    smk, wdl = ports.sources["SMK"].read_text(), ports.sources["WDL"].read_text()
     assert re.search(rf'^PORT_VERSION = "{smk_folder.name}"$', smk, re.MULTILINE)
     assert set(version.findall(smk)) == {smk_folder.name}
     # in meta and in the software versions
@@ -118,25 +167,51 @@ def test_ports_name_the_same_port_version() -> None:
     assert f'version: "{wdl_folder.name}"' in wdl
 
 
-def test_readme_links_the_ports() -> None:
+def test_readme_links_the_ports(ports: Ports) -> None:
     """The README names both files."""
-    text = README.read_text()
-    assert "snakemake/Snakefile" in text
-    assert "wdl/steers_fastqc.wdl" in text
+    text = (ports.folder / "README.md").read_text()
+    assert "(snakemake/Snakefile)" in text
+    assert f"(wdl/steers_{ports.qc}.wdl)" in text
+
+
+# The parts of a port that are about its quality control step or its name
+_OWN_LINES = re.compile(r"fastqc|falco", re.IGNORECASE)
+
+
+def _shared_blocks(text: str) -> dict[str, str]:
+    """The rules or tasks of a port that aren't about quality control."""
+    blocks = re.split(r"^(?=(?:rule|task) )", text, flags=re.MULTILINE)[1:]
+    named = {block.split()[1].rstrip(":"): block for block in blocks}
+    return {
+        name: "\n".join(x for x in block.splitlines() if not _OWN_LINES.search(x))
+        for name, block in named.items()
+        if name not in ("all", "fastqc", "falco")
+    }
+
+
+@pytest.mark.parametrize("descriptor_type", ["SMK", "WDL"])
+def test_workflows_share_all_other_steps(descriptor_type: str) -> None:
+    """The two workflows' ports differ in the quality control step only."""
+    fastqc, falco = (
+        _shared_blocks(ports.sources[descriptor_type].read_text())
+        for ports in WORKFLOWS
+    )
+    assert {"cutadapt", "hifiasm", "software_versions"} <= set(fastqc)
+    assert falco == fastqc
 
 
 @pytest.mark.skipif(SNAKEMAKE is None, reason="needs Snakemake")
-def test_snakemake_dry_run_plans_the_four_jobs(tmp_path: Path) -> None:
+def test_snakemake_dry_run_plans_the_four_jobs(ports: Ports, tmp_path: Path) -> None:
     """With the test values, Snakemake plans the download and the four jobs."""
-    values = _read(ENTRIES["SMK"][0] / "test-values.json")
+    values = _read(ports.entries["SMK"] / "test-values.json")
     config = [f"{key}={value}" for key, value in values.items()]
+    snakefile = str(ports.sources["SMK"])
     result = _engine(
-        [str(SNAKEMAKE), "-s", str(SNAKEFILE), "-n", "--cores", "2", "--config"]
-        + config,
+        [str(SNAKEMAKE), "-s", snakefile, "-n", "--cores", "2", "--config", *config],
         tmp_path,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    for rule in ("fetch_reads", "fastqc", "cutadapt", "hifiasm", "software_versions"):
+    for rule in ("fetch_reads", ports.qc, "cutadapt", "hifiasm", "software_versions"):
         assert re.search(rf"^{rule}\s+1$", result.stdout, re.MULTILINE), rule
 
 
@@ -168,10 +243,12 @@ def test_snakemake_dry_run_plans_the_four_jobs(tmp_path: Path) -> None:
         "outdir-reads",
     ],
 )
-def test_snakemake_refuses_bad_config(tmp_path: Path, config: list[str]) -> None:
+def test_snakemake_refuses_bad_config(
+    ports: Ports, tmp_path: Path, config: list[str]
+) -> None:
     """Values that would end up in paths or command lines are checked."""
     result = _engine(
-        [str(SNAKEMAKE), "-s", str(SNAKEFILE), "-n", "--cores", "1"]
+        [str(SNAKEMAKE), "-s", str(ports.sources["SMK"]), "-n", "--cores", "1"]
         + (["--config", *config] if config else []),
         tmp_path,
     )
@@ -180,18 +257,19 @@ def test_snakemake_refuses_bad_config(tmp_path: Path, config: list[str]) -> None
 
 
 @pytest.mark.skipif(MINIWDL is None, reason="needs miniwdl")
-def test_wdl_passes_miniwdl_check(tmp_path: Path) -> None:
+def test_wdl_passes_miniwdl_check(ports: Ports, tmp_path: Path) -> None:
     """The WDL port parses and type-checks with miniwdl."""
-    result = _engine([str(MINIWDL), "check", "--no-shellcheck", str(WDL)], tmp_path)
+    wdl = str(ports.sources["WDL"])
+    result = _engine([str(MINIWDL), "check", "--no-shellcheck", wdl], tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
-    for task in ("fastqc", "cutadapt", "hifiasm", "software_versions"):
+    for task in (ports.qc, "cutadapt", "hifiasm", "software_versions"):
         assert f"call {task}" in result.stdout
 
 
-def _wdl_declarations(inputs: dict[str, Any]) -> dict[str, Any]:
+def _wdl_declarations(source: Path, inputs: dict[str, Any]) -> dict[str, Any]:
     """The values of the WDL workflow's inputs and declarations for these inputs."""
     wdl = pytest.importorskip("WDL", reason="needs miniwdl")
-    workflow = wdl.load(str(WDL)).workflow
+    workflow = wdl.load(str(source)).workflow
     stdlib = wdl.StdLib.Base(workflow.effective_wdl_version)
     env = wdl.Env.Bindings()
     for decl in workflow.inputs:
@@ -231,19 +309,22 @@ def _wdl_declarations(inputs: dict[str, Any]) -> dict[str, Any]:
         "memory",
     ],
 )
-def test_wdl_refuses_bad_inputs(inputs: dict[str, Any], ok: bool) -> None:
+def test_wdl_refuses_bad_inputs(ports: Ports, inputs: dict[str, Any], ok: bool) -> None:
     """Bad values make inputs_ok false and never reach a task unchanged."""
-    values = _wdl_declarations({"reads": "reads.fastq.gz", **inputs})
+    values = _wdl_declarations(
+        ports.sources["WDL"], {"reads": "reads.fastq.gz", **inputs}
+    )
     assert values["inputs_ok"] is ok
     assert re.fullmatch(r"[A-Za-z0-9_-]*", values["safe_id"])
     assert re.fullmatch(r"[A-Za-z0-9 ._=,-]*", values["safe_hifiasm_args"])
 
 
-def test_wdl_tasks_check_the_inputs_first() -> None:
+def test_wdl_tasks_check_the_inputs_first(ports: Ports) -> None:
     """Each task that gets id checks inputs_ok before anything else runs."""
     wdl = pytest.importorskip("WDL", reason="needs miniwdl")
-    tasks = [t for t in wdl.load(str(WDL)).tasks if "id" in {d.name for d in t.inputs}]
-    assert {t.name for t in tasks} == {"fastqc", "cutadapt", "hifiasm"}
+    document = wdl.load(str(ports.sources["WDL"]))
+    tasks = [t for t in document.tasks if "id" in {d.name for d in t.inputs}]
+    assert {t.name for t in tasks} == {ports.qc, "cutadapt", "hifiasm"}
     for task in tasks:
         assert "inputs_ok" in {d.name for d in task.inputs}
         parts = [
@@ -260,9 +341,35 @@ def test_wdl_tasks_check_the_inputs_first() -> None:
         assert "~{write_lines([reads])}" in "".join(parts), task.name
 
 
-def test_snakemake_catalogue_fixes_outdir() -> None:
+def test_snakemake_catalogue_fixes_outdir(ports: Ports) -> None:
     """The catalogue's output globs hold only for the default outdir."""
-    schema = json.loads((ENTRIES["SMK"][0] / "ga4gh-io.schema.json").read_text())
+    schema = _read(ports.entries["SMK"] / "ga4gh-io.schema.json")
     outdir = schema["properties"]["inputs"]["properties"]["outdir"]
     assert outdir["enum"] == ["results"]
     assert outdir["default"] == "results"
+
+
+@pytest.mark.skipif(SNAKEMAKE is None, reason="needs Snakemake")
+@pytest.mark.parametrize(
+    ("url", "name"),
+    [
+        ("https://example.org/a/test_hifi.fastq.gz", "test_hifi.fastq.gz"),
+        ("https://example.org/reads.fq.gz?x=/y.bam#z", "reads.fq.gz"),
+        ("https://example.org/a%27%3Bid%3B%27.fastq.gz", "a__id__.fastq.gz"),
+        ("https://example.org/a%2F..%2Fb.fastq.gz", "a_.._b.fastq.gz"),
+        ("https://example.org/", "sample.fastq.gz"),
+        ("https://example.org/a/..", "sample.fastq.gz"),
+    ],
+    ids=["plain", "query", "quote", "slash", "no-name", "dots"],
+)
+def test_snakemake_falco_reads_name(tmp_path: Path, url: str, name: str) -> None:
+    """Falco sees the reads under the URL's file name, made safe for a path."""
+    falco = next(ports for ports in WORKFLOWS if ports.qc == "falco")
+    snakefile = str(falco.sources["SMK"])
+    result = _engine(
+        [str(SNAKEMAKE), "-s", snakefile, "-n", "-p", "--cores", "1", "--config"]
+        + [f"input={url}", "id=sample"],
+        tmp_path,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f'"$tmp/{name}"' in result.stdout
