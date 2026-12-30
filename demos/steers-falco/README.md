@@ -83,9 +83,14 @@ Those of the ports of `steers_fastqc`
   To get the same outputs, the Snakemake port gives Falco the reads under the
   file name in their URL (without the query; characters other than letters,
   digits, `.`, `_` and `-` become `_`), and the WDL port under the name that
-  the engine gives them, which is the same with miniwdl. As in the Nextflow
-  workflow, Falco finds out the format of the reads from that name, so it
-  should end in `.fastq.gz` or `.fq.gz`.
+  the engine gives them. With miniwdl, that is the name in the URL too, so the
+  outputs are the same for names of these characters only.
+- **Names that don't tell the format:** Falco finds out the format of the
+  reads from the name. If it doesn't end in `.fastq.gz` or `.fq.gz` (for
+  example `https://example.org/reads.fastq.gz/content`), the ports use
+  `<id>.fastq.gz` instead, where the Nextflow workflow fails.
+- **Software versions:** the entry that the ports' name replaces is
+  `nf-core/steersfalco`.
 
 ## What has been run
 

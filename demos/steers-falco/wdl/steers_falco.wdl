@@ -106,7 +106,8 @@ task falco {
   }
 
   # Falco writes the file name of its input into every output. Engines keep
-  # the name of a File input, as Nextflow does
+  # the name of a File input, as Nextflow does. Falco also finds out the format
+  # from the name: the reads are linked as <id>.fastq.gz if it doesn't tell
   command <<<
     set -euo pipefail
     if [ "~{inputs_ok}" != true ]; then
@@ -116,6 +117,10 @@ task falco {
     # The engine chooses the path of the reads (from the URL's file name):
     # read it from a file instead of putting it into the command
     reads="$(head -n 1 '~{write_lines([reads])}')"
+    case "$reads" in
+      *.fastq.gz | *.fq.gz) ;;
+      *) ln -s "$reads" "~{id}.fastq.gz"; reads="~{id}.fastq.gz" ;;
+    esac
     falco --threads ~{cpus} "$reads" -D "~{id}_fastqc_data.txt" -S "~{id}_summary.txt" -R "~{id}_report.html"
     printf '"FALCO":\n    falco: %s\n' "$(falco --version | sed 's/falco *//')" > versions.yml
   >>>

@@ -174,30 +174,79 @@ def test_readme_links_the_ports(ports: Ports) -> None:
     assert f"(wdl/steers_{ports.qc}.wdl)" in text
 
 
-# The parts of a port that are about its quality control step or its name
-_OWN_LINES = re.compile(r"fastqc|falco", re.IGNORECASE)
-
-
-def _shared_blocks(text: str) -> dict[str, str]:
-    """The rules or tasks of a port that aren't about quality control."""
-    blocks = re.split(r"^(?=(?:rule|task) )", text, flags=re.MULTILINE)[1:]
-    named = {block.split()[1].rstrip(":"): block for block in blocks}
-    return {
-        name: "\n".join(x for x in block.splitlines() if not _OWN_LINES.search(x))
-        for name, block in named.items()
-        if name not in ("all", "fastqc", "falco")
-    }
+def _without_quality_control(text: str) -> list[str]:
+    """The code of a port, without what is about quality control or its name."""
+    for part in (
+        # The step itself, and its call in WDL
+        r"^(?:rule|task) (?:fastqc|falco)\b.*?(?=^(?:rule|task) )",
+        r"^  call (?:fastqc|falco) \{.*?^  \}$",
+        # Falco's step needs the file name of the reads and a single CPU
+        r"^READS_NAME = .*?(?=^OUTDIR = )",
+        r"^  Int single_cpus = 1$",
+        # Comments
+        r"^\s*#.*?$",
+    ):
+        text = re.sub(part, "", text, flags=re.MULTILINE | re.DOTALL)
+    own = re.compile(r"fastqc|falco", re.IGNORECASE)
+    return [x for x in text.splitlines() if x.strip() and not own.search(x)]
 
 
 @pytest.mark.parametrize("descriptor_type", ["SMK", "WDL"])
-def test_workflows_share_all_other_steps(descriptor_type: str) -> None:
-    """The two workflows' ports differ in the quality control step only."""
+def test_workflows_differ_in_quality_control_only(descriptor_type: str) -> None:
+    """All other code of the two workflows' ports is the same.
+
+    That includes the checks of the inputs and of the download's address.
+    """
     fastqc, falco = (
-        _shared_blocks(ports.sources[descriptor_type].read_text())
+        _without_quality_control(ports.sources[descriptor_type].read_text())
         for ports in WORKFLOWS
     )
-    assert {"cutadapt", "hifiasm", "software_versions"} <= set(fastqc)
+    needle = {"SMK": "if not address.is_global:", "WDL": "String safe_id"}
+    assert any(needle[descriptor_type] in line for line in fastqc)
     assert falco == fastqc
+
+
+@pytest.mark.skipif(SNAKEMAKE is None, reason="needs Snakemake")
+@pytest.mark.parametrize(
+    ("caps", "expected"),
+    [
+        ([], {"fastqc": (6, 36000), "falco": (1, 6000)}),
+        (
+            ["max_cpus=2", "max_memory_gb=4"],
+            {"fastqc": (2, 4000), "falco": (1, 4000)},
+        ),
+    ],
+    ids=["defaults", "capped"],
+)
+def test_snakemake_quality_control_resources(
+    ports: Ports, tmp_path: Path, caps: list[str], expected: dict[str, tuple[int, int]]
+) -> None:
+    """The step asks for the resources of its Nextflow process label, capped."""
+    result = _engine(
+        [str(SNAKEMAKE), "-s", str(ports.sources["SMK"]), "-n", "--cores", "16"]
+        + ["--config", "input=https://example.org/x.fastq.gz", *caps],
+        tmp_path,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    (job,) = re.findall(rf"^rule {ports.qc}:\n((?: +.*\n)+)", result.stdout, re.M)
+    threads = re.search(r"threads: (\d+)", job)
+    memory = re.search(r"mem_mb=(\d+)", job)
+    assert memory
+    found = (int(threads.group(1)) if threads else 1, int(memory.group(1)))
+    assert found == expected[ports.qc]
+
+
+def test_wdl_quality_control_resources(ports: Ports) -> None:
+    """The step asks for the resources of its Nextflow process label, capped."""
+    label = {"fastqc": "medium", "falco": "single"}[ports.qc]
+    text = ports.sources["WDL"].read_text()
+    (call,) = re.findall(
+        rf"^  call {ports.qc} \{{.*?^  \}}$", text, re.MULTILINE | re.DOTALL
+    )
+    assert f"cpus = {label}_cpus," in call
+    assert f"memory_gb = {label}_memory_gb" in call
+    values = _wdl_declarations(ports.sources["WDL"], {"reads": "x", "max_cpus": 2})
+    assert values[f"{label}_cpus"] == {"medium": 2, "single": 1}[label]
 
 
 @pytest.mark.skipif(SNAKEMAKE is None, reason="needs Snakemake")
@@ -359,11 +408,16 @@ def test_snakemake_catalogue_fixes_outdir(ports: Ports) -> None:
         ("https://example.org/a%2F..%2Fb.fastq.gz", "a_.._b.fastq.gz"),
         ("https://example.org/", "sample.fastq.gz"),
         ("https://example.org/a/..", "sample.fastq.gz"),
+        ("https://example.org/reads.fastq.gz/content", "sample.fastq.gz"),
+        ("https://example.org/dl?file=reads.fastq.gz", "sample.fastq.gz"),
     ],
-    ids=["plain", "query", "quote", "slash", "no-name", "dots"],
+    ids=["plain", "query", "quote", "slash", "no-name", "dots", "content", "download"],
 )
 def test_snakemake_falco_reads_name(tmp_path: Path, url: str, name: str) -> None:
-    """Falco sees the reads under the URL's file name, made safe for a path."""
+    """Falco sees the reads under the URL's file name, made safe for a path.
+
+    Or under <id>.fastq.gz if that name doesn't tell Falco the format.
+    """
     falco = next(ports for ports in WORKFLOWS if ports.qc == "falco")
     snakefile = str(falco.sources["SMK"])
     result = _engine(

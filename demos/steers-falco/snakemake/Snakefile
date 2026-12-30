@@ -46,11 +46,12 @@ ID = str(config.get("id", "test-steers-falco"))
 if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", ID):
     raise ValueError("config: 'id' may hold letters, digits, '_' and '-' only")
 # The file name of the reads, as in their URL, for Falco (see its rule); it
-# becomes part of a command line, so other characters are replaced by "_"
+# becomes part of a command line, so other characters are replaced by "_". Falco
+# finds out the format from the name: <id>.fastq.gz if it doesn't tell
 READS_NAME = re.sub(
     r"[^A-Za-z0-9._-]", "_", urllib.parse.unquote(urllib.parse.urlsplit(INPUT).path.rsplit("/", 1)[-1])
 )
-if READS_NAME in ("", ".", ".."):
+if not READS_NAME.endswith((".fastq.gz", ".fq.gz")):
     READS_NAME = f"{ID}.fastq.gz"
 OUTDIR = str(config.get("outdir", "results"))
 if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", OUTDIR) or ".." in OUTDIR.split("/"):
