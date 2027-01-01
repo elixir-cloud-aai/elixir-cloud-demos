@@ -145,7 +145,8 @@ gateway's default routing. `--image` changes the container image.
 
 Each job asks for 1 CPU core, 1 GB of memory and 1 GB of disk space, so a
 shard must be smaller than 1 GB. For larger ones, raise `DISK_GB` in
-`scatter_gather.py`.
+`scatter_gather.py`. The workflow asks for the same: raise `disk` in
+`nextflow.config` there.
 
 Configure the command line for the gateway: add a `TES` section to
 `~/.ga4gh-cli/config.json`, keeping any other sections, for example:
