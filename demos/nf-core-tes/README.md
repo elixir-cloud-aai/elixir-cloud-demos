@@ -17,7 +17,9 @@ TESK and Poiesis, run the command of a job as the `command` of a Kubernetes
 container, which
 [replaces the entrypoint](https://kubernetes.io/docs/tasks/inject-data-application/define-command-argument-container/).
 The step, the last one of the pipelines, then stops with
-`multiqc: command not found` (exit code 127).
+`multiqc: command not found` (exit code 127), as
+[six runs on TESK and Poiesis](https://github.com/elixir-cloud-aai/elixir-cloud-demos/issues/25)
+showed.
 
 [`nfcore_custom.config`](nfcore_custom.config) gives the `MULTIQC` step a
 [`beforeScript`](https://www.nextflow.io/docs/latest/reference/process.html#beforescript)
