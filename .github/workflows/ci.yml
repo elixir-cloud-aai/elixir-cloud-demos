@@ -150,6 +150,10 @@ jobs:
       # network, no container engine); the tests skip only without NEXTFLOW
       - name: Run the scatter/gather workflow
         run: pytest --no-cov -rs tests/test_steers_scatter_gather_nf.py
+      # Runs a small pipeline that loads the config as nf-core pipelines do (no
+      # network, no container engine)
+      - name: Check the nf-core config
+        run: pytest --no-cov -rs tests/test_nf_core_tes.py
       # Fails the job if an engine is missing, rather than letting the tests
       # skip; then a Snakemake dry run and miniwdl's check of the ports (no
       # task runs, no network)
