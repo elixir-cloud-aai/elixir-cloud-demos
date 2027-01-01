@@ -313,6 +313,8 @@ def test_make_task_reads_shard_over_https_without_outputs() -> None:
     }
     assert task["inputs"][1]["content"] == "print()"
     assert "outputs" not in task
+    # Without `disk_gb`, a TES may give the task too little space for the shard
+    assert task["resources"] == {"cpu_cores": 1, "ram_gb": 1.0, "disk_gb": 1.0}
     command = task["executors"][0]["command"]
     assert command[:3] == ["python3", "/data/scatter_gather.py", "summarise"]
     assert command[-2:] == ["--expected-sha256", SHA_A]
@@ -477,3 +479,9 @@ def test_example_sheet_is_valid_and_generic() -> None:
     assert len(shards) == 9
     assert {s.site for s in shards} == {"site-a", "site-b", "site-c"}
     assert all(".example.org/" in s.url for s in shards)
+
+
+def test_workflow_and_tasks_request_the_same_disk_space() -> None:
+    """The Nextflow config requests the disk space that the TES tasks request."""
+    config = (FOLDER / "nextflow.config").read_text()
+    assert re.findall(r"^\s*disk = '(\d+) GB'$", config, re.M) == [f"{sg.DISK_GB:.0f}"]

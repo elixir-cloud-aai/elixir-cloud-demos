@@ -38,6 +38,8 @@ DEFAULT_IMAGE = (
 )
 TASK_DIR = "/data"
 TAG_PIPELINE = "gateway.pipeline"
+# Space for the shard: without it, a TES uses its own default (TESK: 0.1 GB)
+DISK_GB = 1.0
 COUNTS = ("bytes", "sequences", "bases", "gc")
 CHUNK = 1 << 20
 _WHITESPACE = b" \t\r\v\f"
@@ -440,7 +442,7 @@ def make_task(shard: Shard, script: str, image: str, pipeline: str) -> dict[str,
             {"content": script, "path": script_path, "type": "FILE"},
         ],
         "executors": [{"image": image, "command": command}],
-        "resources": {"cpu_cores": 1, "ram_gb": 1.0},
+        "resources": {"cpu_cores": 1, "ram_gb": 1.0, "disk_gb": DISK_GB},
     }
     if pipeline:
         task["tags"] = {TAG_PIPELINE: _check(_SITE, pipeline, "preset name")}
