@@ -110,9 +110,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Nextflow release of the scatter/gather demo's tests: the newest one
-      # that GA4GH WES services such as Conquest run (25.10); the checksum is
-      # the digest GitHub publishes for the release asset
+      # Nextflow release of the tests of the scatter/gather demo and the
+      # nf-core config: the newest one that GA4GH WES services such as
+      # Conquest run (25.10); the checksum is the digest GitHub publishes for
+      # the release asset
       NF_VERSION: "25.10.4"
       NF_DIST_SHA256: "60db869a7618783e3ee60183a2b0c6c50ffc67221eabec60800b904991786aaa"
     steps:
@@ -150,6 +151,10 @@ jobs:
       # network, no container engine); the tests skip only without NEXTFLOW
       - name: Run the scatter/gather workflow
         run: pytest --no-cov -rs tests/test_steers_scatter_gather_nf.py
+      # Runs a small pipeline that loads the config as nf-core pipelines do (no
+      # network, no container engine)
+      - name: Check the nf-core config
+        run: pytest --no-cov -rs tests/test_nf_core_tes.py
       # Fails the job if an engine is missing, rather than letting the tests
       # skip; then a Snakemake dry run and miniwdl's check of the ports (no
       # task runs, no network)

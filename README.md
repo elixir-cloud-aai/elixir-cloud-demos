@@ -26,6 +26,7 @@ Follow the shortcuts in the following table to the individual demos.
 | --- | --- | --- |
 | [2023-ecp-f2f](demos/2023-ecp-f2f/README.md) | ELIXIR Compute Face-to-Face, Helsinki, Feb 7-8, 2023 | Task execution via the [Task Execution Service (TES) API](https://github.com/ga4gh/task-execution-schemas/) on Kubernetes and HPC; TES-based task distribution with random and distance-based task distribution logic; execution of a CWL workflow via the `cwl-tes` TES backend |
 | [federated-analytics](demos/federated-analytics/README.md) | Not yet given | The same analysis at two Nodes via TES tasks, optionally through the proTES gateway; only aggregates leave the Nodes and are combined into the result of the whole data set |
+| [nf-core-tes](demos/nf-core-tes/README.md) | Not yet given | Nextflow config that lets the MultiQC step of nf-core pipelines run on TES servers that replace the entrypoint of a container image |
 | [steers-fastqc](demos/steers-fastqc/README.md) | Not yet given | The ELIXIR-STEERS benchmark workflow `steers_fastqc` (FastQC, cutadapt, hifiasm) ported from Nextflow to Snakemake and WDL, with the same steps and container images, to compare one workflow across three engines |
 | [steers-falco](demos/steers-falco/README.md) | Not yet given | The same for the ELIXIR-STEERS benchmark workflow `steers_falco`, which has Falco instead of FastQC |
 | [steers-nf-bench](demos/steers-nf-bench/README.md) | Not yet given | Nextflow config that runs the ELIXIR-STEERS test workflows on small test inputs within modest memory limits (hifiasm without its 16 GB k-mer Bloom filter) |
@@ -80,9 +81,9 @@ uv run pytest
 uv run python scripts/catalogue.py
 ```
 
-The workflow tests of `steers-scatter-gather` also need
-[Nextflow][req-nextflow] (on the `PATH`, or its path in `NEXTFLOW`); without
-it, `pytest` skips them. The checks of the Snakemake and WDL ports of
+The workflow tests of `steers-scatter-gather` and the config test of
+`nf-core-tes` also need [Nextflow][req-nextflow] (on the `PATH`, or its path in
+`NEXTFLOW`); without it, `pytest` skips them. The checks of the Snakemake and WDL ports of
 `steers-fastqc` and `steers-falco` need Snakemake and miniwdl: `uv sync --group
 ports` installs them (or give their paths in `SNAKEMAKE` and `MINIWDL`);
 without them, `pytest` skips those checks. The group pins `packaging` below 26
