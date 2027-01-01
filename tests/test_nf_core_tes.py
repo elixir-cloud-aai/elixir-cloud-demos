@@ -88,7 +88,9 @@ def test_multiqc_step_finds_the_programs(
         check=False,
     )
     assert run.returncode == 0, run.stdout + run.stderr
-    assert re.search(rf"^MULTIQC --title later {PROGRAMS}:/", run.stdout, re.M)
+    multiqc = re.search(r"^MULTIQC --title later (.*)$", run.stdout, re.M)
     other = re.search(r"^OTHER (.*)$", run.stdout, re.M)
+    assert multiqc is not None
     assert other is not None
     assert PROGRAMS not in other.group(1)
+    assert multiqc.group(1) == f"{PROGRAMS}:{other.group(1)}"
