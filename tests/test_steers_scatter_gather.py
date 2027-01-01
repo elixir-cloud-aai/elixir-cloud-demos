@@ -313,6 +313,8 @@ def test_make_task_reads_shard_over_https_without_outputs() -> None:
     }
     assert task["inputs"][1]["content"] == "print()"
     assert "outputs" not in task
+    # Without `disk_gb`, a TES may give the task too little space for the shard
+    assert task["resources"] == {"cpu_cores": 1, "ram_gb": 1.0, "disk_gb": 1.0}
     command = task["executors"][0]["command"]
     assert command[:3] == ["python3", "/data/scatter_gather.py", "summarise"]
     assert command[-2:] == ["--expected-sha256", SHA_A]
