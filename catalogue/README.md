@@ -17,9 +17,9 @@ instance (GA4GH Tool Registry Service, TRS 2.0).
 | `epi2me-labs-wf-alignment` | `v1.2.6` | [epi2me-labs/wf-alignment](https://github.com/epi2me-labs/wf-alignment) | [c84a379](https://github.com/epi2me-labs/wf-alignment/tree/c84a3790700fda06c5d54863dc813f8ec29529dd) | 52 tasks; outputs in subdirectories of the task (`fastq_chunks/*.fastq.gz`), `stageAs` |
 | `steers-test-fastqc` | `254b8c4` | `steers_fastqc` of [scorreard/steers_test](https://github.com/scorreard/steers_test) | [254b8c4](https://github.com/scorreard/steers_test/tree/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_fastqc) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) |
 | `steers-test-falco` | `254b8c4` | `steers_falco` of [scorreard/steers_test](https://github.com/scorreard/steers_test) | [254b8c4](https://github.com/scorreard/steers_test/tree/254b8c4be39072657e8bda884a3867d6770f0fdd/steers_falco) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) |
-| `steers-test-fastqc-smk` | `1.0.0` | Snakemake port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as Snakemake |
+| `steers-test-fastqc-smk` | `1.0.1` | Snakemake port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as Snakemake |
 | `steers-test-fastqc-wdl` | `1.0.0` | WDL port of `steers_fastqc` ([`demos/steers-fastqc`](../demos/steers-fastqc/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (FastQC, cutadapt, hifiasm) as WDL 1.0 |
-| `steers-test-falco-smk` | `1.0.0` | Snakemake port of `steers_falco` ([`demos/steers-falco`](../demos/steers-falco/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) as Snakemake |
+| `steers-test-falco-smk` | `1.0.1` | Snakemake port of `steers_falco` ([`demos/steers-falco`](../demos/steers-falco/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) as Snakemake |
 | `steers-test-falco-wdl` | `1.0.0` | WDL port of `steers_falco` ([`demos/steers-falco`](../demos/steers-falco/README.md)) | (embedded) | ELIXIR-STEERS benchmark workflow (Falco, cutadapt, hifiasm) as WDL 1.0 |
 
 The five public workflows were run with their test profiles through a TES
@@ -59,7 +59,8 @@ catalogue/
   checksum) instead of pointing to it at a commit: the entry doesn't depend
   on the commit that merges it. A test (`tests/test_steers_ports.py`) checks
   that the embedded descriptor is the file in the demo's folder;
-  change both together, and give the port a new version id when it changes.
+  change both together, and give the port a new version id when it changes
+  (rename the version's folder; the old version stays in the git history).
   Their `descriptor_type_version` is the language version that GA4GH WES
   services list for them: the Snakemake version (`9.17.3`, as Conquest lists
   it) and `1.0` for WDL. The WDL I/O Schema names the entry point

@@ -102,6 +102,20 @@ commit, with the run request's engine parameters `snakefile`
 the catalogue as `workflow_params` (for WDL with names qualified by the
 workflow, `steers_fastqc.reads` and so on).
 
+### Where jobs may write
+
+Jobs may write only to their declared outputs: in the Snakemake port to the
+folders of a rule's outputs, in the WDL port to the task's working directory,
+which WDL engines make writable. Avoid temporary files; where a tool needs
+one, use `mktemp`: `/tmp` is usually writable, but no TES server has to offer
+it. The rest of the container can be read-only for a job: a TES server may
+mount only the declared inputs and outputs and run the job as a user without
+root rights, as Poiesis does with its
+[`restricted` profile](https://github.com/JaeAeich/poiesis/blob/c506d9d04510accfc218056d8185fdd18b046963/docs/app/docs/guides/production.md).
+Snakemake's working folder can then belong to root, and a job that writes a
+file there fails with "Permission denied". Keep to this when you change a
+port.
+
 ## Differences to the Nextflow workflow
 
 - **The input's name:** `input` is a keyword in WDL, so the WDL input is
@@ -145,8 +159,14 @@ On a laptop (Linux x86_64), on the test input with 2 CPUs, 6 GB and `-f0`, on
 (`--sdm apptainer`, Apptainer) and miniwdl 1.12.1 (Docker). All steps
 completed with each engine. The outputs agree: the trimmed reads (their
 content), FastQC's `fastqc_data.txt`, and every hifiasm graph and overlap
-file are identical across the three engines; only hifiasm's `ec.bin`
-differs between runs, and the command line in cutadapt's log.
+file are identical across the three engines; only hifiasm's `ec.bin` and log
+differ between runs, and the command line in cutadapt's log.
+
+Port version 1.0.1 of the Snakemake port, which changes only how the last job
+reads the versions, was run the same way next to 1.0.0 on 2 January 2027: the
+results are the same, except for the port's version in `software_versions.yml`
+and what differs between any two runs (hifiasm's `ec.bin` and log, and the
+FastQC zip, whose files are identical).
 
 ## Licence
 

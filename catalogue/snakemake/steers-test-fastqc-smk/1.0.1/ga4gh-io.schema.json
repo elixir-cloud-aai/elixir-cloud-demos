@@ -1,17 +1,17 @@
 {
   "$schema": "https://raw.githubusercontent.com/elixir-cloud-aai/ga4gh-io-schema/main/schemas/ga4gh-io-profile.schema.json",
-  "title": "STEERS test workflow (Falco), Snakemake port",
-  "description": "Quality control with Falco, read trimming with cutadapt and assembly with hifiasm of one HiFi read file: the ELIXIR-STEERS benchmark workflow steers_falco as Snakemake.",
+  "title": "STEERS test workflow (FastQC), Snakemake port",
+  "description": "Quality control with FastQC, read trimming with cutadapt and assembly with hifiasm of one HiFi read file: the ELIXIR-STEERS benchmark workflow steers_fastqc as Snakemake.",
   "x-ga4gh-workflow": {
-    "trs_tool_id": "steers-test-falco-smk",
-    "trs_version_id": "1.0.0",
+    "trs_tool_id": "steers-test-fastqc-smk",
+    "trs_version_id": "1.0.1",
     "descriptor_type": "SMK",
     "descriptor_type_version": "9.17.3",
     "primary_descriptor_path": "Snakefile",
     "checksum": [
       {
         "type": "sha-256",
-        "checksum": "d9e9ca2f4bb759f0c15a43e4eaa86e398445e4f5bf5b192293137d036469f2f4"
+        "checksum": "4ddca8d716feafcbad9c1432959bd0c8f74fe0750ee74bdf3fbcd777fe3a64b4"
       }
     ]
   },
@@ -34,7 +34,7 @@
           "title": "Sample name",
           "description": "Prefix of the output files.",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
-          "default": "test-steers-falco"
+          "default": "test-steers-fastqc"
         },
         "max_cpus": {
           "type": "integer",
@@ -85,9 +85,9 @@
     "outputs": {
       "type": "object",
       "properties": {
-        "falco_report": {
+        "fastqc_report": {
           "type": "array",
-          "title": "Falco report",
+          "title": "FastQC report",
           "items": {
             "type": "string",
             "x-ga4gh-file": {
@@ -95,32 +95,20 @@
               "mediaType": "text/html"
             }
           },
-          "x-ga4gh-output-glob": "results/falco/*_report.html",
-          "description": "Falco's report. Globs are relative to Snakemake's working directory; through a WES that keeps paths from the repository root (Conquest), they lie under the run's directory parameter."
+          "x-ga4gh-output-glob": "results/fastqc/*_fastqc.html",
+          "description": "FastQC's report. Globs are relative to Snakemake's working directory; through a WES that keeps paths from the repository root (Conquest), they lie under the run's directory parameter."
         },
-        "falco_data": {
+        "fastqc_zip": {
           "type": "array",
-          "title": "Falco data (FastQC format)",
+          "title": "FastQC data (zip)",
           "items": {
             "type": "string",
             "x-ga4gh-file": {
               "kind": "file",
-              "mediaType": "text/plain"
+              "mediaType": "application/zip"
             }
           },
-          "x-ga4gh-output-glob": "results/falco/*_fastqc_data.txt"
-        },
-        "falco_summary": {
-          "type": "array",
-          "title": "Falco summary",
-          "items": {
-            "type": "string",
-            "x-ga4gh-file": {
-              "kind": "file",
-              "mediaType": "text/plain"
-            }
-          },
-          "x-ga4gh-output-glob": "results/falco/*_summary.txt"
+          "x-ga4gh-output-glob": "results/fastqc/*_fastqc.zip"
         },
         "trimmed_reads": {
           "type": "array",
