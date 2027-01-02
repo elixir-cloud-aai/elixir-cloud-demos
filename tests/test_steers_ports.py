@@ -7,11 +7,12 @@ The checks of the files need nothing but Python. The checks with the engines
 need Snakemake (the command ``snakemake``, or its path in ``SNAKEMAKE``) and
 miniwdl (``miniwdl``, or ``MINIWDL``); without them they are skipped. CI runs
 them in the job "Workflow test" (dependency group ``ports``: ``uv sync
---group ports``). They run no task: a Snakemake dry run, ``miniwdl check`` and
-the WDL workflow's own declarations (miniwdl's Python API). The ports are
-checked for their structure and their checks of the inputs only; that their
-outputs agree with the Nextflow workflows' was shown by runs by hand (the
-READMEs, "What has been run").
+--group ports``): a Snakemake dry run, ``miniwdl check`` and the WDL
+workflow's own declarations (miniwdl's Python API). The only job whose command
+they run is Snakemake's ``software_versions``, which needs Python and PyYAML
+alone. Apart from that, the ports are checked for their structure and their
+checks of the inputs; that their outputs agree with the Nextflow workflows'
+was shown by runs by hand (the READMEs, "What has been run").
 """
 
 import hashlib
@@ -20,11 +21,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = REPO_ROOT / "catalogue"
@@ -58,7 +61,7 @@ class Ports:
         """The catalogue folder of each descriptor type."""
         tool = f"steers-test-{self.qc}"
         return {
-            "SMK": CATALOGUE / "snakemake" / f"{tool}-smk" / "1.0.0",
+            "SMK": CATALOGUE / "snakemake" / f"{tool}-smk" / "1.0.1",
             "WDL": CATALOGUE / "wdl" / f"{tool}-wdl" / "1.0.0",
         }
 
@@ -303,6 +306,72 @@ def test_snakemake_refuses_bad_config(
     )
     assert result.returncode != 0
     assert "config: " in result.stdout + result.stderr
+
+
+@pytest.mark.skipif(SNAKEMAKE is None, reason="needs Snakemake")
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may write everywhere")
+def test_snakemake_versions_job_writes_to_its_output_only(
+    ports: Ports, tmp_path: Path
+) -> None:
+    """The job works where only the folder of its output is writable.
+
+    As on Poiesis: a TES server may mount the declared files and folders only
+    and run the job as a user who can't write to the working folder.
+    """
+    planned = _engine(
+        [str(SNAKEMAKE), "-s", str(ports.sources["SMK"]), "-n", "-p", "--cores", "1"]
+        + ["--config", "input=https://example.org/x.fastq.gz", "id=sample"],
+        tmp_path,
+    )
+    assert planned.returncode == 0, planned.stdout + planned.stderr
+    (command,) = re.findall(
+        r"^rule software_versions:\n.*?^Shell command: (.*?)^Would remove",
+        planned.stdout,
+        re.MULTILINE | re.DOTALL,
+    )
+
+    workdir = tmp_path / "job"
+    output = workdir / "results" / "pipeline_info"
+    versions = workdir / "versions"
+    output.mkdir(parents=True)
+    versions.mkdir()
+    tools = {ports.qc: "1.2", "cutadapt": "5.0", "hifiasm": "0.25.0"}
+    for tool, version in tools.items():
+        (versions / f"sample.{tool}.yml").write_text(
+            f'"{tool.upper()}":\n    {tool}: {version}\n'
+        )
+    # The job's python3 is the one of the tests, which has PyYAML
+    path = f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"
+    read_only = [versions, output.parent, workdir]
+    for folder in read_only:
+        folder.chmod(0o555)
+    try:
+        result = subprocess.run(  # noqa: S603 - the port's own command
+            ["/bin/bash", "-c", command],
+            cwd=workdir,
+            env={**os.environ, "PATH": path},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    finally:
+        for folder in read_only:
+            folder.chmod(0o755)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    (written,) = output.iterdir()
+    assert written.name == "software_versions.yml"
+    # BaseLoader: versions such as 1.2 stay text
+    found = yaml.load(written.read_text(), Loader=yaml.BaseLoader)  # noqa: S506
+    assert {name: found[name.upper()] for name in tools} == {
+        name: {name: version} for name, version in tools.items()
+    }
+    assert set(found["CUSTOM_DUMPSOFTWAREVERSIONS"]) == {"python", "yaml"}
+    workflow = found["Workflow"]
+    port = ports.entries["SMK"].name
+    assert workflow.pop(f"steers_{ports.qc} (Snakemake port)") == port
+    assert list(workflow) == ["Snakemake"]
+    assert len(found) == len(tools) + 2
 
 
 @pytest.mark.skipif(MINIWDL is None, reason="needs miniwdl")
