@@ -73,7 +73,7 @@ miniwdl run demos/steers-falco/wdl/steers_falco.wdl -i inputs.json
 [`steers-fastqc`](../steers-fastqc/README.md#how-to-run-it), with this
 folder's paths and `steers_falco` as the prefix of the WDL inputs.
 
-Jobs may write only to their declared outputs (and `/tmp`): see
+Jobs may write only to their declared outputs: see
 [`steers-fastqc`](../steers-fastqc/README.md#where-jobs-may-write).
 
 ## Differences to the Nextflow workflow
