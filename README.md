@@ -110,7 +110,7 @@ thread in our [Q&A forum][contact-qa], or send us an [email][contact-email].
 
 [badge-chat]: <https://img.shields.io/static/v1?label=chat&message=Slack&color=ff6994>
 [badge-license]: <https://img.shields.io/badge/license-Apache%202.0-blue.svg>
-[badge-url-chat]: <https://join.slack.com/t/elixir-cloud/shared_invite/zt-4f6zdhi84-X4YBkJHxhYmVIHJkRfY2JQ>
+[badge-url-chat]: <https://elixir-on.cloud/slack>
 [badge-url-license]: <http://www.apache.org/licenses/LICENSE-2.0>
 [contact-email]: <mailto:cloud-service@elixir-europe.org>
 [contact-issue-tracker]: <https://github.com/elixir-cloud-aai/landing-page/issues>
