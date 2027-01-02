@@ -102,6 +102,17 @@ commit, with the run request's engine parameters `snakefile`
 the catalogue as `workflow_params` (for WDL with names qualified by the
 workflow, `steers_fastqc.reads` and so on).
 
+### Where jobs may write
+
+Jobs may write only to their declared outputs: in the Snakemake port to the
+folders of a rule's outputs, in the WDL port to the task's working directory,
+which WDL engines make writable. Temporary files go to `/tmp` (`mktemp`) or,
+better, nowhere. The rest of the container can be read-only for a job: a TES
+server may mount only the declared inputs and outputs and run the job as a
+user without root rights, as Poiesis does. Snakemake's working folder then
+belongs to root, and a job that writes a file there fails with "Permission
+denied". Keep to this when you change a port.
+
 ## Differences to the Nextflow workflow
 
 - **The input's name:** `input` is a keyword in WDL, so the WDL input is
@@ -147,6 +158,11 @@ completed with each engine. The outputs agree: the trimmed reads (their
 content), FastQC's `fastqc_data.txt`, and every hifiasm graph and overlap
 file are identical across the three engines; only hifiasm's `ec.bin`
 differs between runs, and the command line in cutadapt's log.
+
+Port version 1.0.1 of the Snakemake port, which changes only how the last job
+reads the versions, was run the same way next to 1.0.0 on 2 January 2027: the
+results are the same, except for the port's version in `software_versions.yml`
+and what differs between any two runs (hifiasm's `ec.bin` and log).
 
 ## Licence
 

@@ -73,6 +73,9 @@ miniwdl run demos/steers-falco/wdl/steers_falco.wdl -i inputs.json
 [`steers-fastqc`](../steers-fastqc/README.md#how-to-run-it), with this
 folder's paths and `steers_falco` as the prefix of the WDL inputs.
 
+Jobs may write only to their declared outputs (and `/tmp`): see
+[`steers-fastqc`](../steers-fastqc/README.md#where-jobs-may-write).
+
 ## Differences to the Nextflow workflow
 
 Those of the ports of `steers_fastqc`
@@ -109,6 +112,12 @@ completed with each engine. The outputs compared across the three engines:
 | cutadapt's log | differs in the paths of its command line |
 | hifiasm's `<id>.ec.bin` and log | differ between runs |
 | `software_versions.yml` | the same tools and versions; the `Workflow` entry names the engine and the port |
+
+Port version 1.0.1 of the Snakemake port, which changes only how the last job
+reads the versions, was run the same way next to 1.0.0 on 2 January 2027: the
+results are the same, except for the port's version in `software_versions.yml`
+and what differs between any two runs (Falco's report, hifiasm's `ec.bin` and
+log).
 
 ## Licence
 
